@@ -573,7 +573,7 @@ function rechercherMeilleureCombinaisonLocaux(
         });
     }
 
-   const SEUIL_OCCUPATION = 0.50;
+   const SEUIL_OCCUPATION = 0.66;
     const PART_MIN = 1;
     const TAILLE_MAX = 4;
     const MAX_RETENUES = 12;
@@ -705,6 +705,11 @@ function rechercherMeilleureCombinaisonLocaux(
      const MAX_CANDIDATS_BRANCHE = 6;
 
     combinaisons.sort(function (a, b) {
+        // 1) PRIORITÉ ABSOLUE : Rejoindre un local déjà entamé par le même niveau (cohabitation)
+        //    évite d'ouvrir une nouvelle salle vide pour un petit groupe !
+        const entameA = a.capaciteTotale > a.capaciteRestanteTotale;
+        const entameB = b.capaciteTotale > b.capaciteRestanteTotale;
+        if (entameA !== entameB) return entameA ? -1 : 1;
         // 1) Éviter les locaux presque vides (< PART_MIN)
         const petitA = a.partMin < PART_MIN;
         const petitB = b.partMin < PART_MIN;
@@ -2022,4 +2027,27 @@ window.diagnostiquerDatesAffectations = async function () {
     } catch (erreur) {
         console.error("Erreur du diagnostic :", erreur);
     }
+};
+window.viderCollection = async function (nomCollection) {
+    if (!nomCollection) {
+        console.error("Précisez le nom de la collection, ex: viderCollection('effectifs')");
+        return;
+    }
+
+    const snap = await getDocs(collection(db, nomCollection));
+    if (snap.empty) {
+        console.log("La collection '" + nomCollection + "' est déjà vide.");
+        return;
+    }
+
+    // Découpage par lots de 450 documents (limite Firestore : 500 opérations par batch)
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 450) {
+        const batch = writeBatch(db);
+        const lot = docs.slice(i, i + 450);
+        lot.forEach(d => batch.delete(doc(db, nomCollection, d.id)));
+        await batch.commit();
+    }
+
+    console.log("✓ Collection '" + nomCollection + "' vidée (" + docs.length + " documents supprimés).");
 };
