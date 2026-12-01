@@ -576,10 +576,10 @@ function rechercherMeilleureCombinaisonLocaux(
     const SEUIL_OCCUPATION = 0.66;
     const PART_MIN = 10;
     const partMinEffective = Math.min(PART_MIN, eff);
-    const TAILLE_MAX = 3;
-    const TAILLE_MAX_GLOUTON = 4;
-    const MAX_RETENUES = 12;
+    // Plafond dynamique réaliste : 1 local jusqu'à 24 étudiants, 2 jusqu'à 48, 3 jusqu'à 72, max 4
+    const maxLocauxAutorises = Math.min(4, Math.max(1, Math.ceil(eff / 24)));
     const MAX_VISITES = 5000;
+    const MAX_CANDIDATS_BRANCHE = 6;
 
     // Locaux libres pour TOUS les examens de la filière, triés par capacité restante décroissante
     const locaux = sallesAmphis
@@ -589,13 +589,20 @@ function rechercherMeilleureCombinaisonLocaux(
             const cap = capaciteRestanteLocal(filiere, s.code, sallesAmphis, toutes);
             return { code: s.code, nominale, cap, utilise: nominale - cap };
         })
-        .filter(l => l.cap > 0)
+        .filter(l => l.cap >= partMinEffective) // Ignore d'emblée les miettes de 1 à 9 places
         .sort((a, b) => b.cap - a.cap || a.code.localeCompare(b.code));
 
-    // Taux d'occupation = (déjà occupé par d'autres filières + cette filière) / capacité nominale
     function construire(groupe) {
         const repartition = repartirProportionnellement(eff, groupe);
         if (!repartition) return null;
+
+        // REJET STRICT : aucun local ne doit recevoir moins de partMinEffective étudiants
+        const partMin = Math.min(...repartition.map(r => r.effectif));
+        if (partMin < partMinEffective) return null;
+
+        // REJET STRICT : ne jamais dépasser maxLocauxAutorises
+        if (repartition.length > maxLocauxAutorises) return null;
+
         const nominale = groupe.reduce((s, l) => s + l.nominale, 0);
         const occupe = groupe.reduce((s, l, i) => s + l.utilise + repartition[i].effectif, 0);
         return {
@@ -603,7 +610,7 @@ function rechercherMeilleureCombinaisonLocaux(
             capaciteTotale: nominale,
             capaciteRestanteTotale: groupe.reduce((s, l) => s + l.cap, 0),
             tauxOccupation: occupe / nominale,
-            partMin: Math.min(...repartition.map(r => r.effectif)),
+            partMin: partMin,
             repartitionLocaux: repartition
         };
     }
@@ -618,14 +625,14 @@ function rechercherMeilleureCombinaisonLocaux(
         }
     }
 
-    // 2. Sinon : k locaux, avec k minimal
-    if (combinaisons.length === 0) {
-        const prefixe = [0];
+    // 2. Sinon : k locaux propres (avec k <= maxLocauxAutorises)
+    if (combinaisons.length === 0 && maxLocauxAutorises >= 2) {
+        const prefixe =;
         locaux.forEach(l => prefixe.push(prefixe[prefixe.length - 1] + l.cap));
         const sommeDe = (i, n) => prefixe[Math.min(i + n, locaux.length)] - prefixe[i];
         let visites = 0;
 
-        for (let k = 2; k <= TAILLE_MAX && combinaisons.length === 0; k++) {
+        for (let k = 2; k <= maxLocauxAutorises && combinaisons.length === 0; k++) {
             const groupe = [];
             const explorer = function (debut, cumul) {
                 if (visites++ > MAX_VISITES) return;
@@ -638,7 +645,6 @@ function rechercherMeilleureCombinaisonLocaux(
                     return;
                 }
                 for (let i = debut; i <= locaux.length - restants; i++) {
-                    // Locaux triés : si même les plus grands restants ne suffisent pas, on coupe.
                     if (cumul + sommeDe(i, restants) < eff) break;
                     groupe.push(locaux[i]);
                     explorer(i + 1, cumul + locaux[i].cap);
@@ -646,32 +652,6 @@ function rechercherMeilleureCombinaisonLocaux(
                 }
             };
             explorer(0, 0);
-        }
-    }
-
-    // 3. Toujours rien avec 4 locaux : recherche gloutonne jusqu'à 12 locaux.
-    //    On prend les plus grands locaux, et pour le dernier le plus petit qui suffit.
-    //    Variantes : on exclut tour à tour l'un des plus grands locaux.
-    if (combinaisons.length === 0) {
-        const TAILLE_MAX_GLOUTON = 12;
-        for (let exclu = -1; exclu < Math.min(MAX_RETENUES, locaux.length); exclu++) {
-            const pool = locaux.filter((_, i) => i !== exclu);
-            const groupe = [];
-            let reste = eff;
-            while (reste > 0 && pool.length > 0 && groupe.length < TAILLE_MAX_GLOUTON) {
-                let choix = null;
-                for (let i = pool.length - 1; i >= 0; i--) {
-                    if (pool[i].cap >= reste) { choix = i; break; }
-                }
-                if (choix === null) choix = 0;
-                const l = pool.splice(choix, 1)[0];
-                groupe.push(l);
-                reste -= l.cap;
-            }
-            if (reste <= 0) {
-                const c = construire(groupe);
-                if (c) combinaisons.push(c);
-            }
         }
     }
 
@@ -685,26 +665,33 @@ function rechercherMeilleureCombinaisonLocaux(
     });
 
     if (combinaisons.length === 0) {
-        const capaciteLibre = locaux.reduce((s, l) => s + l.cap, 0);
+        const creneauxFiliere = clesExamens(filiere);
+
+        // Identifier précisément quel créneau horaire sature les locaux pour faciliter l'ajustement manuel
+        let pireCreneau = "";
+        let maxLocauxOccupes = -1;
+        for (const cle of creneauxFiliere) {
+            const locauxOccupes = new Set(
+                toutes.filter(a => infosExamens(a.filiere).ensemble.has(cle)).flatMap(a => a.locaux)
+            ).size;
+            if (locauxOccupes > maxLocauxOccupes) {
+                maxLocauxOccupes = locauxOccupes;
+                pireCreneau = cle.replace("|", " (Séance ");
+            }
+        }
+
         return {
             succes: false,
             locaux: [],
             capaciteTotale: 0,
             tauxOccupation: 0,
             combinaisons: [],
-            message: "Aucune combinaison possible : effectif " + eff +
-                ", " + locaux.length + " local(aux) libre(s) pour tous ses examens, capacité libre cumulée " +
-                capaciteLibre + (locaux.length ? ", plus grand local libre " + locaux[0].cap : "") +
-                " (maximum 12 locaux par filière)."
+            message: "Non affectée (à ajuster manuellement) : effectif " + eff +
+                " (max " + maxLocauxAutorises + " local/aux autorisé(s)), " +
+                locaux.length + " local(aux) >= " + partMinEffective + " pl. libre(s) sur toute la semaine" +
+                (pireCreneau ? " — créneau le plus saturé : " + pireCreneau + ") avec " + maxLocauxOccupes + " locaux occupés." : ".")
         };
     }
-
-    // Ordre de préférence :
-    //  1) moins de locaux
-    //  2) pas de local presque vide (moins de PART_MIN étudiants), puis taux d'occupation >= 66 %
-    //  3) ajustement le plus serré (favorise les locaux déjà entamés)
-    //  4) taux le plus élevé
-     const MAX_CANDIDATS_BRANCHE = 6;
 
     combinaisons.sort(function (a, b) {
         // 1) PRIORITÉ ABSOLUE : Rejoindre un local déjà entamé par le même niveau (cohabitation)
@@ -712,12 +699,13 @@ function rechercherMeilleureCombinaisonLocaux(
         const entameA = a.capaciteTotale > a.capaciteRestanteTotale;
         const entameB = b.capaciteTotale > b.capaciteRestanteTotale;
         if (entameA !== entameB) return entameA ? -1 : 1;
-        // 1) Éviter les locaux presque vides (< PART_MIN)
+
+        // 2) Éviter les locaux presque vides (< partMinEffective)
         const petitA = a.partMin < partMinEffective;
         const petitB = b.partMin < partMinEffective;
         if (petitA !== petitB) return petitA ? 1 : -1;
 
-        // 2) Protéger les amphis : exiger un taux d'occupation >= 66% avant de privilégier 1 seul local
+        // 3) Protéger les amphis : exiger un taux d'occupation >= 66% avant de privilégier 1 seul local
         const okA = a.tauxOccupation >= SEUIL_OCCUPATION;
         const okB = b.tauxOccupation >= SEUIL_OCCUPATION;
         if (okA !== okB) return okA ? -1 : 1;
@@ -728,7 +716,7 @@ function rechercherMeilleureCombinaisonLocaux(
             }
         }
 
-        // 3) Best-Fit : minimiser les places vides résiduelles (favorise la cohabitation du même niveau)
+        // 4) Best-Fit : minimiser les places vides résiduelles
         const gaspillageA = a.capaciteRestanteTotale - eff;
         const gaspillageB = b.capaciteRestanteTotale - eff;
         if (gaspillageA !== gaspillageB) {
@@ -756,7 +744,7 @@ function rechercherMeilleureCombinaisonLocaux(
             ? "Un seul local suffit : capacité suffisante, priorité au minimum de locaux."
             : "Plusieurs locaux : capacité suffisante, priorité au minimum de locaux.",
         combinaisons: combinaisons
-    };  
+    };
 }
 
 window.rechercherMeilleureCombinaisonLocaux = rechercherMeilleureCombinaisonLocaux;
