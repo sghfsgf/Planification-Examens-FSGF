@@ -508,21 +508,37 @@ window.classerCalendriersPourAffectation = classerCalendriersPourAffectation;
 // Répartit l'effectif proportionnellement à la capacité restante de chaque local.
 // Renvoie null si impossible.
 function repartirProportionnellement(effectif, locaux) {
-    const total = locaux.reduce((s, l) => s + l.cap, 0);
-    if (total < effectif) return null;
+    const tries = [...locaux].sort((a, b) => b.cap - a.cap);
+    const utiles = [];
+    let cumul = 0;
+    for (const l of tries) {
+        if (cumul >= effectif) break;
+        utiles.push(l);
+        cumul += l.cap;
+    }
+    if (cumul < effectif) return null;
 
-    const parts = locaux.map(l => Math.floor(effectif * l.cap / total));
+    const total = utiles.reduce((s, l) => s + l.cap, 0);
+    const parts = utiles.map(l => Math.floor(effectif * l.cap / total));
     let reste = effectif - parts.reduce((s, p) => s + p, 0);
 
     let progres = true;
     while (reste > 0 && progres) {
         progres = false;
-        for (let j = 0; j < locaux.length && reste > 0; j++) {
-            if (parts[j] < locaux[j].cap) { parts[j]++; reste--; progres = true; }
+        for (let j = 0; j < utiles.length && reste > 0; j++) {
+            if (parts[j] < utiles[j].cap) {
+                parts[j]++;
+                reste--;
+                progres = true;
+            }
         }
     }
-    if (reste !== 0 || parts.some(p => p <= 0)) return null;
-    return locaux.map((l, i) => ({ codeLocal: l.code, effectif: parts[i] }));
+
+    if (reste !== 0) return null;
+
+    return utiles
+        .map((l, i) => ({ codeLocal: l.code, effectif: parts[i] }))
+        .filter(r => r.effectif > 0);
 }
 
 function rechercherMeilleureCombinaisonLocaux(
@@ -686,22 +702,40 @@ function rechercherMeilleureCombinaisonLocaux(
     //  2) pas de local presque vide (moins de PART_MIN étudiants), puis taux d'occupation >= 66 %
     //  3) ajustement le plus serré (favorise les locaux déjà entamés)
     //  4) taux le plus élevé
+     const MAX_CANDIDATS_BRANCHE = 6;
+
     combinaisons.sort(function (a, b) {
-        if (a.locaux.length !== b.locaux.length) return a.locaux.length - b.locaux.length;
-        // Éviter les locaux presque vides (moins de PART_MIN étudiants dans un local)
+        // 1) Éviter les locaux presque vides (< PART_MIN)
         const petitA = a.partMin < PART_MIN;
         const petitB = b.partMin < PART_MIN;
         if (petitA !== petitB) return petitA ? 1 : -1;
+
+        // 2) Protéger les amphis : exiger un taux d'occupation >= 66% avant de privilégier 1 seul local
         const okA = a.tauxOccupation >= SEUIL_OCCUPATION;
         const okB = b.tauxOccupation >= SEUIL_OCCUPATION;
         if (okA !== okB) return okA ? -1 : 1;
-        if (a.capaciteRestanteTotale !== b.capaciteRestanteTotale) {
-            return a.capaciteRestanteTotale - b.capaciteRestanteTotale;
+
+        if (okA && okB && (a.locaux.length === 1 || b.locaux.length === 1)) {
+            if (a.locaux.length !== b.locaux.length) {
+                return a.locaux.length - b.locaux.length;
+            }
         }
-        if (a.tauxOccupation !== b.tauxOccupation) return b.tauxOccupation - a.tauxOccupation;
+
+        // 3) Best-Fit : minimiser les places vides résiduelles (favorise la cohabitation du même niveau)
+        const gaspillageA = a.capaciteRestanteTotale - eff;
+        const gaspillageB = b.capaciteRestanteTotale - eff;
+        if (gaspillageA !== gaspillageB) {
+            return gaspillageA - gaspillageB;
+        }
+
+        if (a.locaux.length !== b.locaux.length) {
+            return a.locaux.length - b.locaux.length;
+        }
+
         return a.locaux.join().localeCompare(b.locaux.join());
     });
-    combinaisons = combinaisons.slice(0, MAX_RETENUES);
+
+    combinaisons = combinaisons.slice(0, MAX_CANDIDATS_BRANCHE);
 
     const meilleure = combinaisons[0];
 
@@ -715,7 +749,7 @@ function rechercherMeilleureCombinaisonLocaux(
             ? "Un seul local suffit : capacité suffisante, priorité au minimum de locaux."
             : "Plusieurs locaux : capacité suffisante, priorité au minimum de locaux.",
         combinaisons: combinaisons
-    };
+    };  
 }
 
 window.rechercherMeilleureCombinaisonLocaux = rechercherMeilleureCombinaisonLocaux;
