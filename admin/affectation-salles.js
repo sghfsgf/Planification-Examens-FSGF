@@ -842,9 +842,9 @@ function affecterLocauxFixes(
 
     const donneesValides = donneesFilieres.filter(d => d.valide);
 
-    const LIMITE_RECHERCHE = 3000;
-    const LIMITE_APRES_SOLUTION = 500;
-    const LIMITE_MS = 4000;
+    const LIMITE_RECHERCHE = 10000;
+    const LIMITE_APRES_SOLUTION = 800;
+    const LIMITE_MS = 6000;
     const debutRecherche = performance.now();
 
     let noeudsExplores = 0;
@@ -1003,8 +1003,7 @@ function affecterLocauxFixes(
         }
     }
 
-    function rechercher(filieresRestantes, affectationsCourantes) {
-
+      function rechercher(filieresRestantes, affectationsCourantes) {
         if (
             noeudsExplores >= LIMITE_RECHERCHE ||
             performance.now() - debutRecherche > LIMITE_MS
@@ -1014,40 +1013,27 @@ function affecterLocauxFixes(
             return;
         }
 
-        // Solution complète déjà trouvée : on laisse un budget limité pour l'améliorer
         if (solutionCompleteTrouvee && noeudsExplores - noeudsPremiereSolution > LIMITE_APRES_SOLUTION) {
             return;
         }
 
-        noeudsExplores++;
+        // Élagage Branch & Bound : coupe les branches qui ne peuvent plus battre le record actuel
+        const succesActuels = Array.from(affectationsCourantes.values()).filter(a => a.succes).length;
+        const maxPossible = succesActuels + filieresRestantes.length;
+        if (solutionCompleteTrouvee && maxPossible < donneesValides.length) return;
+        if (!solutionCompleteTrouvee && maxPossible < meilleurNombreAffectePartiel) return;
 
+        noeudsExplores++;
         enregistrerMeilleureSolution(affectationsCourantes);
 
-        // Toutes les filières ont été affectées ou examinées.
-        if (filieresRestantes.length === 0) {
-            return;
-        }
+        if (filieresRestantes.length === 0) return;
 
-        // -------------------------------------------------
-        // 1. CALCULER LES POSSIBILITÉS DE CHAQUE FILIÈRE
-        // -------------------------------------------------
-
-        const affectationsReussies = Array.from(affectationsCourantes.values()).filter(
-            function (affectation) {
-                return affectation.succes;
-            }
-        );
+        const affectationsReussies = Array.from(affectationsCourantes.values()).filter(a => a.succes);
 
         const possibilites = filieresRestantes.map(function (donnee) {
-
             if (!donnee.valide) {
-                return {
-                    donnee: donnee,
-                    combinaisons: [],
-                    message: donnee.message
-                };
+                return { donnee, combinaisons: [], message: donnee.message };
             }
-
             const resultatRecherche = rechercherMeilleureCombinaisonLocaux(
                 donnee.filiere,
                 donnee.effectif,
@@ -1057,95 +1043,62 @@ function affecterLocauxFixes(
                 affectationsPrecedentes,
                 { dejaValide: true }
             );
-
             const combinaisons = Array.isArray(resultatRecherche.combinaisons)
                 ? resultatRecherche.combinaisons
-                : (
-                    resultatRecherche.succes
-                        ? [{
-                            locaux: resultatRecherche.locaux,
-                            capaciteTotale: resultatRecherche.capaciteTotale,
-                            tauxOccupation: resultatRecherche.tauxOccupation,
-                            repartitionLocaux: resultatRecherche.repartitionLocaux
-                        }]
-                        : []
-                );
-
-            return {
-                donnee: donnee,
-                combinaisons: combinaisons,
-                message: resultatRecherche.message
-            };
+                : (resultatRecherche.succes
+                    ? [{
+                        locaux: resultatRecherche.locaux,
+                        capaciteTotale: resultatRecherche.capaciteTotale,
+                        tauxOccupation: resultatRecherche.tauxOccupation,
+                        repartitionLocaux: resultatRecherche.repartitionLocaux
+                    }]
+                    : []);
+            return { donnee, combinaisons, message: resultatRecherche.message };
         });
 
-        // -------------------------------------------------
-        // 2. SÉLECTIONNER LA FILIÈRE MRV
-        //    (la plus contrainte : moins de combinaisons, puis plus gros effectif)
-        // -------------------------------------------------
-
+        // MRV + Gros Cailloux en premier
         possibilites.sort(function (a, b) {
-            if (a.combinaisons.length !== b.combinaisons.length) {
-                return a.combinaisons.length - b.combinaisons.length;
+            const lenA = a.combinaisons.length;
+            const lenB = b.combinaisons.length;
+            if (lenA === 0 || lenB === 0) return lenA - lenB;
+            if (lenA === 1 || lenB === 1) {
+                if (lenA !== lenB) return lenA - lenB;
             }
-            return (b.donnee.effectif || 0) - (a.donnee.effectif || 0);
+            const effDiff = (b.donnee.effectif || 0) - (a.donnee.effectif || 0);
+            if (effDiff !== 0) return effDiff;
+            return lenA - lenB;
         });
 
         const selection = possibilites[0];
-
         const donnee = selection.donnee;
         const filiere = donnee.filiere;
         const code = filiere.filiereCode;
-
-        const restantes = filieresRestantes.filter(
-            function (item) {
-                return item.filiere.filiereCode !== code;
-            }
-        );
-
-        // -------------------------------------------------
-        // 3. SI AUCUNE COMBINAISON N'EST POSSIBLE
-        // -------------------------------------------------
+        const restantes = filieresRestantes.filter(item => item.filiere.filiereCode !== code);
 
         if (selection.combinaisons.length === 0) {
-
             const branche = new Map(affectationsCourantes);
-
             branche.set(code, {
                 filiereCode: code,
                 effectif: donnee.effectif,
                 succes: false,
                 locaux: [],
-                message: selection.message ||
-                    "Aucune combinaison compatible trouvée."
+                message: selection.message || "Aucune combinaison compatible trouvée."
             });
-
             rechercher(restantes, branche);
             return;
         }
 
-        // -------------------------------------------------
-        // 4. ESSAYER LES COMBINAISONS DE LOCAUX
-        // -------------------------------------------------
-
         for (const combinaison of selection.combinaisons) {
-
-            if (limiteAtteinte) {
-                break;
-            }
+            if (limiteAtteinte) break;
 
             const branche = new Map(affectationsCourantes);
-
             branche.set(code, {
                 filiereCode: code,
                 effectif: donnee.effectif,
                 succes: true,
                 locaux: combinaison.locaux.slice(),
                 filiere: filiere,
-                repartitionLocaux: combinaison.repartitionLocaux.map(
-                    function (a) {
-                        return { ...a };
-                    }
-                ),
+                repartitionLocaux: combinaison.repartitionLocaux.map(a => ({ ...a })),
                 capaciteTotale: combinaison.capaciteTotale,
                 tauxOccupation: combinaison.tauxOccupation,
                 message: combinaison.locaux.length === 1
@@ -1155,27 +1108,8 @@ function affecterLocauxFixes(
 
             rechercher(restantes, branche);
         }
-
-        // -------------------------------------------------
-        // 5. EXPLORER AUSSI LA NON-AFFECTATION
-        //    (inutile dès qu'une solution complète existe : elle ne peut pas être battue)
-        // -------------------------------------------------
-
-        if (!limiteAtteinte && !solutionCompleteTrouvee) {
-
-            const branche = new Map(affectationsCourantes);
-
-            branche.set(code, {
-                filiereCode: code,
-                effectif: donnee.effectif,
-                succes: false,
-                locaux: [],
-                message: "Aucune affectation retenue pour cette filière."
-            });
-
-            rechercher(restantes, branche);
-        }
-    }
+    } 
+    
 
     console.log("DÉBUT DE LA RECHERCHE RÉCURSIVE :", {
         filieres: donneesFilieres.length,
