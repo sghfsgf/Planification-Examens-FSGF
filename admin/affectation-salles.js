@@ -573,8 +573,8 @@ function rechercherMeilleureCombinaisonLocaux(
         });
     }
 
-    const SEUIL_OCCUPATION = 0.66;
-    const PART_MIN = 10;
+   const SEUIL_OCCUPATION = 0.50;
+    const PART_MIN = 1;
     const TAILLE_MAX = 4;
     const MAX_RETENUES = 12;
     const MAX_VISITES = 5000;
