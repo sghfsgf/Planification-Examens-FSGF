@@ -1630,7 +1630,10 @@ if (btnGenererAffectations) {
                 });
 
                 calendriersTraites++;
-
+    if (statut) {
+                    statut.textContent = "Affectation en cours (" + calendriersTraites + "/" + calendriersTries.length + ") : " + documentCalendrier.id + "...";
+                }
+                await new Promise(resolve => setTimeout(resolve, 10));
                 // Appel avec les affectations déjà préparées des calendriers précédents
                 const resultat = window.affecterLocauxFixes(
                     planning,
