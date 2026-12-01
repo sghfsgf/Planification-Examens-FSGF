@@ -2028,26 +2028,4 @@ window.diagnostiquerDatesAffectations = async function () {
         console.error("Erreur du diagnostic :", erreur);
     }
 };
-window.viderCollection = async function (nomCollection) {
-    if (!nomCollection) {
-        console.error("Précisez le nom de la collection, ex: viderCollection('effectifs')");
-        return;
-    }
 
-    const snap = await getDocs(collection(db, nomCollection));
-    if (snap.empty) {
-        console.log("La collection '" + nomCollection + "' est déjà vide.");
-        return;
-    }
-
-    // Découpage par lots de 450 documents (limite Firestore : 500 opérations par batch)
-    const docs = snap.docs;
-    for (let i = 0; i < docs.length; i += 450) {
-        const batch = writeBatch(db);
-        const lot = docs.slice(i, i + 450);
-        lot.forEach(d => batch.delete(doc(db, nomCollection, d.id)));
-        await batch.commit();
-    }
-
-    console.log("✓ Collection '" + nomCollection + "' vidée (" + docs.length + " documents supprimés).");
-};
