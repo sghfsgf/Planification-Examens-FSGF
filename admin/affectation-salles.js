@@ -573,10 +573,11 @@ function rechercherMeilleureCombinaisonLocaux(
         });
     }
 
-   const SEUIL_OCCUPATION = 0.66;
-    const PART_MIN = 1;
-    const TAILLE_MAX = 4;
-    const MAX_RETENUES = 12;
+    const SEUIL_OCCUPATION = 0.66;
+    const PART_MIN = 10;
+    const partMinEffective = Math.min(PART_MIN, eff);
+    const TAILLE_MAX = 3;
+    const TAILLE_MAX_GLOUTON = 4;
     const MAX_VISITES = 5000;
 
     // Locaux libres pour TOUS les examens de la filière, triés par capacité restante décroissante
@@ -711,8 +712,8 @@ function rechercherMeilleureCombinaisonLocaux(
         const entameB = b.capaciteTotale > b.capaciteRestanteTotale;
         if (entameA !== entameB) return entameA ? -1 : 1;
         // 1) Éviter les locaux presque vides (< PART_MIN)
-        const petitA = a.partMin < PART_MIN;
-        const petitB = b.partMin < PART_MIN;
+        const petitA = a.partMin < partMinEffective;
+        const petitB = b.partMin < partMinEffective;
         if (petitA !== petitB) return petitA ? 1 : -1;
 
         // 2) Protéger les amphis : exiger un taux d'occupation >= 66% avant de privilégier 1 seul local
