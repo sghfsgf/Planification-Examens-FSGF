@@ -578,6 +578,7 @@ function rechercherMeilleureCombinaisonLocaux(
     const partMinEffective = Math.min(PART_MIN, eff);
     const TAILLE_MAX = 3;
     const TAILLE_MAX_GLOUTON = 4;
+    const MAX_RETENUES = 12;
     const MAX_VISITES = 5000;
 
     // Locaux libres pour TOUS les examens de la filière, triés par capacité restante décroissante
