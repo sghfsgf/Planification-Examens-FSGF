@@ -413,16 +413,12 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
 
     const niveauxTries = Array.from(groupesNiveaux.values());
 
-    niveauxTries.sort(function (a, b) {
+        niveauxTries.sort(function (a, b) {
         const comparaisonGroupe =
             a.cleGroupe.localeCompare(b.cleGroupe);
 
         if (comparaisonGroupe !== 0) {
             return comparaisonGroupe;
-        }
-
-        if (a.demande !== b.demande) {
-            return b.demande - a.demande;
         }
 
         const longueur = Math.min(
@@ -438,6 +434,10 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
 
         if (a.vecteur.length !== b.vecteur.length) {
             return b.vecteur.length - a.vecteur.length;
+        }
+
+        if (a.demande !== b.demande) {
+            return b.demande - a.demande;
         }
 
         return a.niveauCode.localeCompare(b.niveauCode);
