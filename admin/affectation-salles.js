@@ -1544,9 +1544,10 @@ if (btnGenererAffectations) {
                 throw new Error("Aucun calendrier enregistré dans Firestore.");
             }
 
-            const calendriersSelectionnes = snapshot.docs.filter(function (documentCalendrier) {
+           const calendriersSelectionnes = snapshot.docs.filter(function (documentCalendrier) {
                 const calendrier = documentCalendrier.data();
                 return (
+                    calendrier.statut === "publie" &&
                     String(calendrier.anneeUniversitaire ?? "").trim() === annee &&
                     String(calendrier.semestreCode ?? "").trim() === semestre &&
                     String(calendrier.regimeCode ?? "").trim() === regime &&
