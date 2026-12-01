@@ -345,12 +345,17 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
         const donnees = documentCalendrier.data();
         const planning = donnees.planning;
 
-        // Demande = effectif total du calendrier (niveaux les plus gros traités en premier)
+        // Demande = effectif total du calendrier + effectifMax = plus grosse filière du calendrier
         let demande = 0;
+        let effectifMax = 0;
         if (planning && Array.isArray(planning.filieres)) {
             for (const f of planning.filieres) {
                 try {
-                    demande += lireEffectifStrict(effectifs, donnees.anneeUniversitaire, planning.niveauCode, f.filiereCode);
+                    const eff = lireEffectifStrict(effectifs, donnees.anneeUniversitaire, planning.niveauCode, f.filiereCode);
+                    demande += eff;
+                    if (eff > effectifMax) {
+                        effectifMax = eff;
+                    }
                 } catch (_) { /* filière sans effectif : ignorée pour le classement */ }
             }
         }
@@ -371,6 +376,7 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
                 "",
             vecteur: construireVecteurPrioriteNiveau(planning),
             demande: demande,
+            effectifMax: effectifMax,
             planningValide:
                 !!planning && Array.isArray(planning.filieres)
         };
@@ -389,11 +395,16 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
                 niveauCode: element.niveauCode,
                 elements: [],
                 vecteur: [],
-                demande: 0
+                demande: 0,
+                effectifMax: 0
             });
         }
 
         groupesNiveaux.get(cleNiveau).demande += element.demande;
+        groupesNiveaux.get(cleNiveau).effectifMax = Math.max(
+            groupesNiveaux.get(cleNiveau).effectifMax,
+            element.effectifMax
+        );
         groupesNiveaux.get(cleNiveau).elements.push(element);
     });
 
@@ -413,7 +424,7 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
 
     const niveauxTries = Array.from(groupesNiveaux.values());
 
-        niveauxTries.sort(function (a, b) {
+    niveauxTries.sort(function (a, b) {
         const comparaisonGroupe =
             a.cleGroupe.localeCompare(b.cleGroupe);
 
@@ -421,6 +432,15 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
             return comparaisonGroupe;
         }
 
+        // 0. PRIORITÉ ABSOLUE : Les niveaux contenant une mégapromotion (>= 150 étudiants, ex: LISI 1)
+        //    réservent leurs amphis avant qu'ils ne soient fragmentés par des petits groupes.
+        const megaA = a.effectifMax >= 150;
+        const megaB = b.effectifMax >= 150;
+        if (megaA !== megaB) {
+            return megaA ? -1 : 1;
+        }
+
+        // 1. PRIORITÉ MÉTIER : Vecteur de nombre de matières programmées par filière
         const longueur = Math.min(
             a.vecteur.length,
             b.vecteur.length
@@ -436,6 +456,7 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
             return b.vecteur.length - a.vecteur.length;
         }
 
+        // 2. Effectif total décroissant
         if (a.demande !== b.demande) {
             return b.demande - a.demande;
         }
@@ -484,6 +505,7 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
                 ordre: ordre + 1,
                 groupe: groupe.cleGroupe,
                 niveau: groupe.niveauCode,
+                effectifMax: groupe.effectifMax,
                 effectifTotal: groupe.demande,
                 vecteurPriorite: groupe.vecteur.join(", "),
                 nombreCalendriers: groupe.elements.length
