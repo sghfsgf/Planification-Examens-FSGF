@@ -627,7 +627,7 @@ function rechercherMeilleureCombinaisonLocaux(
 
     // 2. Sinon : k locaux propres (avec k <= maxLocauxAutorises)
     if (combinaisons.length === 0 && maxLocauxAutorises >= 2) {
-        const prefixe =;
+        const prefixe = new Array(1).fill(0);
         locaux.forEach(l => prefixe.push(prefixe[prefixe.length - 1] + l.cap));
         const sommeDe = (i, n) => prefixe[Math.min(i + n, locaux.length)] - prefixe[i];
         let visites = 0;
@@ -733,7 +733,7 @@ function rechercherMeilleureCombinaisonLocaux(
     combinaisons = combinaisons.slice(0, MAX_CANDIDATS_BRANCHE);
 
     const meilleure = combinaisons[0];
-
+   
     return {
         succes: true,
         locaux: meilleure.locaux,
