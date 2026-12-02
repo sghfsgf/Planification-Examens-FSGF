@@ -1091,443 +1091,212 @@ function obtenirCreneauxDeSession(
 // CONVERTIR UNE DATE EXCEL EN OBJET DATE
 // =====================================================
 
-function convertirDateExcelPourGeneration(
-    valeur
-) {
+// =====================================================
+// CONVERTIR UNE DATE EXCEL / FIRESTORE / FR EN OBJET DATE
+// =====================================================
 
-    if (
-        valeur instanceof Date
-    ) {
+function convertirDateExcelPourGeneration(valeur) {
 
-        return new Date(
-            valeur.getFullYear(),
-            valeur.getMonth(),
-            valeur.getDate()
-        );
-
+    if (valeur === null || valeur === undefined || valeur === "") {
+        return null;
     }
 
+    if (typeof valeur === "object" && typeof valeur.toDate === "function") {
+        const d = valeur.toDate();
+        return isNaN(d.getTime())
+            ? null
+            : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
 
-    if (
-        typeof valeur === "number"
-    ) {
+    if (valeur instanceof Date) {
+        return isNaN(valeur.getTime())
+            ? null
+            : new Date(valeur.getFullYear(), valeur.getMonth(), valeur.getDate());
+    }
 
-        const date =
-            new Date(
-                Date.UTC(
-                    1899,
-                    11,
-                    30
-                )
-            );
-
-
-        date.setUTCDate(
-            date.getUTCDate() +
-            valeur
-        );
-
-
+    if (typeof valeur === "number" && Number.isFinite(valeur)) {
+        const date = new Date(Date.UTC(1899, 11, 30));
+        date.setUTCDate(date.getUTCDate() + Math.floor(valeur));
         return new Date(
             date.getUTCFullYear(),
             date.getUTCMonth(),
             date.getUTCDate()
         );
-
     }
 
+    if (typeof valeur === "string" && valeur.trim() !== "") {
+        const str = valeur.trim();
 
-    if (
-        typeof valeur === "string" &&
-        valeur.trim() !== ""
-    ) {
+        // Format français JJ/MM/AAAA ou JJ-MM-AAAA
+        const matchFR = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (matchFR) {
+            const jour = Number(matchFR[1]);
+            const mois = Number(matchFR[2]) - 1;
+            const annee = Number(matchFR[3]);
+            const d = new Date(annee, mois, jour);
+            if (d.getFullYear() === annee && d.getMonth() === mois && d.getDate() === jour) {
+                return d;
+            }
+        }
 
-        const date =
-            new Date(valeur);
+        // Format ISO AAAA-MM-JJ ou AAAA/MM/JJ
+        const matchISO = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (matchISO) {
+            const annee = Number(matchISO[1]);
+            const mois = Number(matchISO[2]) - 1;
+            const jour = Number(matchISO[3]);
+            const d = new Date(annee, mois, jour);
+            if (d.getFullYear() === annee && d.getMonth() === mois && d.getDate() === jour) {
+                return d;
+            }
+        }
 
+        // Format texte français en lettres (ex: "mardi 5 janvier 2027")
+        const moisFR = {
+            "janvier": 0, "fevrier": 1, "février": 1, "mars": 2, "avril": 3,
+            "mai": 4, "juin": 5, "juillet": 6, "aout": 7, "août": 7,
+            "septembre": 8, "octobre": 9, "novembre": 10, "decembre": 11, "décembre": 11
+        };
+        const matchTexteFR = str.toLowerCase().match(/(\d{1,2})\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)\s+(\d{4})/);
+        if (matchTexteFR) {
+            return new Date(Number(matchTexteFR[3]), moisFR[matchTexteFR[2]], Number(matchTexteFR[1]));
+        }
 
-        if (
-            !isNaN(date.getTime())
-        ) {
-
+        const date = new Date(str);
+        if (!isNaN(date.getTime())) {
             return new Date(
                 date.getFullYear(),
                 date.getMonth(),
                 date.getDate()
             );
-
         }
-
     }
-
 
     return null;
-
 }
 
-
-// =====================================================
-// FORMATER UNE DATE
-// =====================================================
-
-function formaterDateGeneration(
-    date
-) {
-
-    const jour =
-        String(
-            date.getDate()
-        ).padStart(2, "0");
-
-
-    const mois =
-        String(
-            date.getMonth() + 1
-        ).padStart(2, "0");
-
-
-    const annee =
-        date.getFullYear();
-
-
-    return (
-        jour +
-        "/" +
-        mois +
-        "/" +
-        annee
-    );
-
+function formaterDateGeneration(date) {
+    const jour = String(date.getDate()).padStart(2, "0");
+    const mois = String(date.getMonth() + 1).padStart(2, "0");
+    const annee = date.getFullYear();
+    return jour + "/" + mois + "/" + annee;
 }
 
+function extraireDatesExclues(exclu) {
+    const ensembleExclus = new Set();
+    if (!exclu) return ensembleExclus;
 
-// =====================================================
-// GÉNÉRER LA LISTE DES DATES
-// =====================================================
+    const elements = Array.isArray(exclu)
+        ? exclu
+        : String(exclu).split(/[,;|]+/);
 
-function genererListeDates(
-    dateDebut,
-    dateFin
-) {
+    elements.forEach(function (item) {
+        const valeurNettoyee = typeof item === "string" ? item.trim() : item;
+        if (!valeurNettoyee) return;
 
+        const dateObj = convertirDateExcelPourGeneration(valeurNettoyee);
+        if (dateObj) {
+            ensembleExclus.add(formaterDateGeneration(dateObj));
+        } else {
+            console.warn("⚠️ Date exclue non reconnue et ignorée :", item);
+        }
+    });
+
+    return ensembleExclus;
+}
+
+function genererListeDates(dateDebut, dateFin, exclu = null) {
     const dates = [];
+    const debut = convertirDateExcelPourGeneration(dateDebut);
+    const fin = convertirDateExcelPourGeneration(dateFin);
 
-
-    const debut =
-        convertirDateExcelPourGeneration(
-            dateDebut
-        );
-
-
-    const fin =
-        convertirDateExcelPourGeneration(
-            dateFin
-        );
-
-
-    if (
-        !debut ||
-        !fin
-    ) {
-
-        console.error(
-            "❌ Dates de session invalides."
-        );
-
+    if (!debut || !fin) {
+        console.error("❌ Dates de session invalides.");
         return dates;
-
     }
 
-
-    if (
-        debut > fin
-    ) {
-
-        console.error(
-            "❌ La date de début est après la date de fin."
-        );
-
+    if (debut > fin) {
+        console.error("❌ La date de début est après la date de fin.");
         return dates;
-
     }
 
-
-    let dateCourante =
-        new Date(debut);
-
-
-   while (
-    dateCourante <= fin
-) {
-
-    // ⛔ Dimanche interdit pour les examens
-    if (
-        dateCourante.getDay() !== 0
-    ) {
-
-        dates.push({
-
-            date:
-                new Date(dateCourante),
-
-            dateAffichage:
-                formaterDateGeneration(
-                    dateCourante
-                )
-
-        });
-
+    const datesExclues = extraireDatesExclues(exclu);
+    if (datesExclues.size > 0) {
+        console.log("⛔ Dates exclues configurées :", Array.from(datesExclues));
     }
 
+    let dateCourante = new Date(debut);
 
-    dateCourante.setDate(
-        dateCourante.getDate() + 1
-    );
+    while (dateCourante <= fin) {
+        const dateFormatee = formaterDateGeneration(dateCourante);
 
-}
+        if (dateCourante.getDay() === 0) {
+            // Dimanche ignoré
+        } else if (datesExclues.has(dateFormatee)) {
+            console.log("⛔ Date exclue retirée de la grille :", dateFormatee);
+        } else {
+            dates.push({
+                date: new Date(dateCourante),
+                dateAffichage: dateFormatee
+            });
+        }
 
+        dateCourante.setDate(dateCourante.getDate() + 1);
+    }
 
     return dates;
-
 }
 
+function construireGrilleSession(sessionCode) {
+    console.log("==========================================");
+    console.log("CONSTRUCTION DE LA GRILLE");
+    console.log("Session :", sessionCode);
+    console.log("==========================================");
 
-// =====================================================
-// CONSTRUIRE LA GRILLE D'UNE SESSION
-// =====================================================
-// Structure :
-//
-// Session
-//   ↓
-// Date
-//   ↓
-// Créneaux disponibles
-//
-// Chaque élément de la grille représente
-// une combinaison Date + Créneau.
-// =====================================================
-
-function construireGrilleSession(
-    sessionCode
-) {
-
-    console.log(
-        "=========================================="
-    );
-
-    console.log(
-        "CONSTRUCTION DE LA GRILLE"
-    );
-
-    console.log(
-        "Session :",
-        sessionCode
-    );
-
-    console.log(
-        "=========================================="
-    );
-
-
-    const session =
-        obtenirSession(sessionCode);
-
-console.log(
-    "🔎 SESSION RÉELLEMENT UTILISÉE :",
-    session
-);
-
-if (session) {
-    console.table([{
-        sessionCode: session.sessionCode,
-        anneeUniversitaire: session.anneeUniversitaire,
-        regimeCode: session.regimeCode,
-        semestreCode: session.semestreCode,
-        dateDebut: session.dateDebut,
-        dateFin: session.dateFin,
-        dateDebutAffichage: session.dateDebutAffichage,
-        dateFinAffichage: session.dateFinAffichage
-    }]);
-}
-    
+    const session = obtenirSession(sessionCode);
 
     if (!session) {
-
-        console.error(
-            "❌ Session introuvable :",
-            sessionCode
-        );
-
+        console.error("❌ Session introuvable :", sessionCode);
         return [];
-
     }
 
-
-    const creneaux =
-        obtenirCreneauxDeSession(
-            sessionCode
-        );
-
-
-    if (
-        creneaux.length === 0
-    ) {
-
-        console.error(
-            "❌ Aucun créneau trouvé pour :",
-            sessionCode
-        );
-
+    const creneaux = obtenirCreneauxDeSession(sessionCode);
+    if (creneaux.length === 0) {
+        console.error("❌ Aucun créneau trouvé pour :", sessionCode);
         return [];
-
     }
 
+    const dates = genererListeDates(
+        session.dateDebut,
+        session.dateFin,
+        session.exclu
+    );
 
-    const dates =
-        genererListeDates(
-            session.dateDebut,
-            session.dateFin
-        );
-
-
-    if (
-        dates.length === 0
-    ) {
-
-        console.error(
-            "❌ Aucune date disponible pour la session."
-        );
-
+    if (dates.length === 0) {
+        console.error("❌ Aucune date disponible pour la session.");
         return [];
-
     }
-
 
     const grille = [];
 
+    dates.forEach(function (dateInfo) {
+        creneaux.forEach(function (creneau) {
+            grille.push({
+                sessionCode: sessionCode,
+                date: dateInfo.date,
+                dateAffichage: dateInfo.dateAffichage,
+                creneauOrdre: Number(creneau.creneauOrdre),
+                heureDebut: creneau.heureDebut,
+                heureFin: creneau.heureFin,
+                heureDebutAffichage: creneau.heureDebutAffichage || "",
+                heureFinAffichage: creneau.heureFinAffichage || "",
+                nombreMatieres: 0
+            });
+        });
+    });
 
-    // =================================================
-    // DATE → TOUS LES CRÉNEAUX
-    // =================================================
-
-    dates.forEach(
-        function (dateInfo) {
-
-            creneaux.forEach(
-                function (creneau) {
-
-                    grille.push({
-
-                        sessionCode:
-                            sessionCode,
-
-                        date:
-                            dateInfo.date,
-
-                        dateAffichage:
-                            dateInfo.dateAffichage,
-
-                        creneauOrdre:
-                            Number(
-                                creneau.creneauOrdre
-                            ),
-
-                        heureDebut:
-                            creneau.heureDebut,
-
-                        heureFin:
-                            creneau.heureFin,
-
-                        heureDebutAffichage:
-                            creneau.heureDebutAffichage ||
-                            "",
-
-                        heureFinAffichage:
-                            creneau.heureFinAffichage ||
-                            "",
-
-                        nombreMatieres:
-                            0
-
-                    });
-
-                }
-            );
-
-        }
-    );
-
-
-    // =================================================
-    // AFFICHAGE DU RÉSULTAT
-    // =================================================
-
-    console.log(
-        "Dates disponibles :",
-        dates.length
-    );
-
-    console.log(
-        "Créneaux par jour :",
-        creneaux.length
-    );
-
-    console.log(
-        "Nombre total de positions :",
-        grille.length
-    );
-
-
-    console.table(
-        grille.map(
-            function (position) {
-
-                return {
-
-                    Date:
-                        position.dateAffichage,
-
-                    Créneau:
-                        position.creneauOrdre,
-
-                    Horaire:
-                        (
-                            position.heureDebutAffichage
-                            || ""
-                        )
-                        +
-                        " - "
-                        +
-                        (
-                            position.heureFinAffichage
-                            || ""
-                        ),
-
-                    Matieres:
-                        position.nombreMatieres
-
-                };
-
-            }
-        )
-    );
-
-
-    console.log(
-        "------------------------------------------"
-    );
-
-    console.log(
-        "✓ GRILLE CONSTRUITE"
-    );
-
-    console.log(
-        "------------------------------------------"
-    );
-
-
+    console.log("✓ GRILLE CONSTRUITE :", dates.length, "jour(s),", grille.length, "position(s)");
     return grille;
-
 }
 
 function construireMatricePlanning(niveauCode, sessionCode) {
