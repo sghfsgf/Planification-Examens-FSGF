@@ -616,21 +616,7 @@ async function executerImport(options) {
 // 6. IMPORT DU PARAMÉTRAGE
 // =====================================================
 
-function importerParametrage() {
-
-    const sessions = lireFeuilleSecurisee(classeur, "sessions")
-                .map(function (session) {
-                    const listeExclus = normaliserExcluImport(session.exclu);
-                    return {
-                        ...session,
-                        dateDebutAffichage: formaterDate(session.dateDebut),
-                        dateFinAffichage: formaterDate(session.dateFin),
-                        exclu: listeExclus,
-                        excluAffichage: listeExclus.join(", ")
-                    };
-                });
-
-    // Convertit la cellule Excel `exclu` (date unique numérique, texte ou liste séparée par , / ;)
+// Convertit la cellule Excel `exclu` (date unique numérique, texte ou liste séparée par , / ;)
 // en tableau propre de dates formatées ["JJ/MM/AAAA", ...]
 function normaliserExcluImport(valeurExclu) {
     if (valeurExclu === undefined || valeurExclu === null || String(valeurExclu).trim() === "") {
@@ -655,6 +641,11 @@ function normaliserExcluImport(valeurExclu) {
         .filter(Boolean);
 }
 
+// =====================================================
+// 6. IMPORT DU PARAMÉTRAGE
+// =====================================================
+
+function importerParametrage() {
 
     return executerImport({
 
@@ -669,10 +660,13 @@ function normaliserExcluImport(valeurExclu) {
 
             const sessions = lireFeuilleSecurisee(classeur, "sessions")
                 .map(function (session) {
+                    const listeExclus = normaliserExcluImport(session.exclu);
                     return {
                         ...session,
                         dateDebutAffichage: formaterDate(session.dateDebut),
-                        dateFinAffichage: formaterDate(session.dateFin)
+                        dateFinAffichage: formaterDate(session.dateFin),
+                        exclu: listeExclus,
+                        excluAffichage: listeExclus.join(", ")
                     };
                 });
 
@@ -694,6 +688,7 @@ function normaliserExcluImport(valeurExclu) {
 
     });
 }
+
 
 
 // =====================================================
