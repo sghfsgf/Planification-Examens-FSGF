@@ -1954,16 +1954,32 @@ if (btnGenererAffectations) {
                 statut.textContent = "Contrôles terminés. Enregistrement en cours...";
             }
 
-                       if (calendriersAEnregistrer.length > 0) {
+                                   // Nettoie uniquement les valeurs undefined sans altérer les Date ni les Timestamp Firestore
+            function nettoyerPourFirestore(val) {
+                if (val === undefined) return null;
+                if (val === null || typeof val !== "object") return val;
+                if (val instanceof Date || typeof val.toDate === "function") return val;
+                if (Array.isArray(val)) return val.map(nettoyerPourFirestore);
+                const propre = {};
+                for (const [k, v] of Object.entries(val)) {
+                    if (v !== undefined) {
+                        propre[k] = nettoyerPourFirestore(v);
+                    }
+                }
+                return propre;
+            }
+
+            if (calendriersAEnregistrer.length > 0) {
                 for (const element of calendriersAEnregistrer) {
-                    const planningPropre = JSON.parse(JSON.stringify(element.planning));
+                    const planningPropre = nettoyerPourFirestore(element.planning);
                     await updateDoc(
                         doc(db, "calendriers", element.id),
                         { planning: planningPropre }
                     );
                     calendriersEnregistres++;
                 }
-           }
+            }
+
 
             const bilan =
                 "Calendriers correspondant aux filtres : " +
