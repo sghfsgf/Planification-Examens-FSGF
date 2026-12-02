@@ -863,6 +863,12 @@
     // =====================================================
 
     function verifierPlanningGlobal(planning, options = {}) {
+
+           const controleDates = verifierDatesAutorisees(planning, {
+            silencieux: sousOptions.silencieux,
+            sessionCode: options.sessionCode
+        });
+
         const journal = creerJournal(options.silencieux);
         const sousOptions = { silencieux: options.silencieux === true };
 
