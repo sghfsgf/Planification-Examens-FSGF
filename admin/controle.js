@@ -462,6 +462,33 @@
             });
         });
 
+        // Vérifier qu'une même filière n'a pas 2 matières communes le même jour
+        (planning.filieres || []).forEach(function (filiere) {
+            const communesParDate = new Map();
+
+            (filiere.cellules || []).forEach(function (cellule) {
+                if (cellule.estOccupee === true && cellule.estCommune === true) {
+                    const d = jourCivilStrict(cellule.date) || cellule.dateAffichage;
+                    if (!communesParDate.has(d)) {
+                        communesParDate.set(d, []);
+                    }
+                    communesParDate.get(d).push(normaliserLibelle(cellule.matiereLibelle));
+                }
+            });
+
+            communesParDate.forEach(function (listeMatieres, dateCle) {
+                if (listeMatieres.length > 1) {
+                    erreurs.push({
+                        filiereCode: filiere.filiereCode,
+                        date: dateCle,
+                        matieres: listeMatieres,
+                        erreur: "Plusieurs matières communes sont placées le même jour (" + listeMatieres.join(" / ") + ")"
+                    });
+                }
+            });
+        });
+
+        
         const resultat = { valide: erreurs.length === 0, erreurs: erreurs };
 
         journal.log("Erreurs détectées :", erreurs.length);
@@ -862,12 +889,7 @@
     //   anomalies : tableau structuré { type, bloquant, message, details }
     // =====================================================
 
-    function verifierPlanningGlobal(planning, options = {}) {
-
-           const controleDates = verifierDatesAutorisees(planning, {
-            silencieux: sousOptions.silencieux,
-            sessionCode: options.sessionCode
-        });
+      function verifierPlanningGlobal(planning, options = {}) {
 
         const journal = creerJournal(options.silencieux);
         const sousOptions = { silencieux: options.silencieux === true };
@@ -900,6 +922,11 @@
             silencieux: sousOptions.silencieux,
             sessionCode: options.sessionCode
         });
+        const controleDates = verifierDatesAutorisees(planning, {
+            silencieux: sousOptions.silencieux,
+            sessionCode: options.sessionCode
+        });
+
 
         const anomalies = [];
 
