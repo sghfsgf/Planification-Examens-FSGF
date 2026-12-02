@@ -546,7 +546,7 @@ function rechercherMeilleureCombinaisonLocaux(
     const PART_MIN = 10;
     const partMinEffective = Math.min(PART_MIN, eff);
     // Plafond dynamique réaliste : 1 local jusqu'à 24 étudiants, 2 jusqu'à 48, 3 jusqu'à 72, max 4
-    const maxLocauxAutorises = Math.min(4, Math.max(1, Math.ceil(eff / 24)));
+    const maxLocauxAutorises = Math.min(3, Math.max(1, Math.ceil(eff / 24)));
     const MAX_VISITES = 5000;
     const MAX_CANDIDATS_BRANCHE = 6;
 
@@ -1143,6 +1143,153 @@ function affecterLocauxFixes(
 
 window.affecterLocauxFixes = affecterLocauxFixes;
 
+function celluleRespecteContraintesDeplacement(filiere, celluleCandidate) {
+    if (!celluleCandidate || celluleCandidate.estOccupee) return false;
+    const ordre = Number(celluleCandidate.creneauOrdre);
+    const dateAff = celluleCandidate.dateAffichage;
+
+    return !filiere.cellules.some(function (autre) {
+        if (!autre.estOccupee || autre.dateAffichage !== dateAff) return false;
+        return Math.abs(Number(autre.creneauOrdre) - ordre) === 1;
+    });
+}
+
+function deplacerMatiereEntreCellules(filiere, source, cible) {
+    cible.estOccupee = true;
+    cible.estCommune = false;
+    cible.matiereLibelle = source.matiereLibelle;
+    cible.regimeCode = source.regimeCode || "";
+    cible.semestreCode = source.semestreCode || "";
+    cible.filiereCode = filiere.filiereCode;
+
+    source.estOccupee = false;
+    source.estCommune = false;
+    source.matiereLibelle = "";
+    source.regimeCode = "";
+    source.semestreCode = "";
+    source.filiereCode = "";
+
+    _cacheExamens.delete(filiere);
+}
+
+function calculerEcartEquilibragePlanning(planning) {
+    const charges = {};
+    (planning.filieres || []).forEach(function (filiere) {
+        (filiere.cellules || []).forEach(function (cellule) {
+            const cle = cleCreneauAffectation(cellule);
+            if (charges[cle] === undefined) charges[cle] = 0;
+            if (cellule.estOccupee === true) charges[cle]++;
+        });
+    });
+    const valeurs = Object.values(charges);
+    return valeurs.length === 0 ? 0 : Math.max(...valeurs) - Math.min(...valeurs);
+}
+
+function tenterAffectationAvecDeplacementMatieres(
+    planning,
+    sallesAmphis,
+    effectifs,
+    affectationsPrecedentes,
+    anneeUniversitaire,
+    resultatInitial
+) {
+    const filieresEnEchecInitial = (resultatInitial.affectations || [])
+        .filter(a => !a.succes)
+        .map(a => a.filiereCode);
+
+    if (filieresEnEchecInitial.length === 0) {
+        return { resultat: resultatInitial, deplacements: [] };
+    }
+
+    const deplacementsEffectues = [];
+    let meilleurResultat = resultatInitial;
+    const paliersEcart =;
+
+    for (const seuilEcartMax of paliersEcart) {
+        const filieresRestantes = (meilleurResultat.affectations || [])
+            .filter(a => !a.succes)
+            .map(a => a.filiereCode);
+
+        if (filieresRestantes.length === 0) break;
+
+        for (const codeFiliere of filieresRestantes) {
+            const filiere = planning.filieres.find(f => f.filiereCode === codeFiliere);
+            if (!filiere) continue;
+
+            const cellulesSources = filiere.cellules.filter(
+                c => c.estOccupee === true && c.estCommune !== true
+            );
+
+            let resolu = false;
+
+            for (const source of cellulesSources) {
+                if (resolu) break;
+
+                const cellulesCibles = filiere.cellules.filter(
+                    c => !c.estOccupee && celluleRespecteContraintesDeplacement(filiere, c)
+                );
+
+                cellulesCibles.sort(function (a, b) {
+                    const cleA = cleCreneauAffectation(a);
+                    const cleB = cleCreneauAffectation(b);
+                    const occA = affectationsPrecedentes.filter(x => infosExamens(x.filiere).ensemble.has(cleA)).length;
+                    const occB = affectationsPrecedentes.filter(x => infosExamens(x.filiere).ensemble.has(cleB)).length;
+                    return occA - occB;
+                });
+
+                for (const cible of cellulesCibles) {
+                    const libelleMatiere = source.matiereLibelle;
+                    const ancienneDate = source.dateAffichage + " (Créneau " + source.creneauOrdre + ")";
+                    const nouvelleDate = cible.dateAffichage + " (Créneau " + cible.creneauOrdre + ")";
+
+                    deplacerMatiereEntreCellules(filiere, source, cible);
+
+                    if (!celluleRespecteContraintesDeplacement(filiere, { ...cible, estOccupee: false })) {
+                        deplacerMatiereEntreCellules(filiere, cible, source);
+                        continue;
+                    }
+
+                    const ecartApres = calculerEcartEquilibragePlanning(planning);
+                    if (ecartApres > seuilEcartMax) {
+                        deplacerMatiereEntreCellules(filiere, cible, source);
+                        continue;
+                    }
+
+                    const nouvelEssai = affecterLocauxFixes(
+                        planning,
+                        sallesAmphis,
+                        effectifs,
+                        affectationsPrecedentes,
+                        anneeUniversitaire
+                    );
+
+                    const affFiliere = nouvelEssai.affectations.find(a => a.filiereCode === codeFiliere);
+                    const ancienNb = meilleurResultat.affectations.filter(a => a.succes).length;
+                    const nouveauNb = nouvelEssai.affectations.filter(a => a.succes).length;
+
+                    if (affFiliere && affFiliere.succes && nouveauNb >= ancienNb) {
+                        meilleurResultat = nouvelEssai;
+                        resolu = true;
+                        deplacementsEffectues.push({
+                            filiereCode: codeFiliere,
+                            matiere: libelleMatiere,
+                            de: ancienneDate,
+                            vers: nouvelleDate,
+                            ecartObtenu: ecartApres
+                        });
+                        break;
+                    } else {
+                        deplacerMatiereEntreCellules(filiere, cible, source);
+                    }
+                }
+            }
+        }
+    }
+
+    return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
+}
+
+
 // =================================================
 // INITIALISER LES FILTRES
 // =================================================
@@ -1545,6 +1692,7 @@ if (btnGenererAffectations) {
             let calendriersEnregistres = 0;
             let calendriersEnErreur = 0;
             const erreurs = [];
+            const notesReamenagement = [];
             const calendriersAEnregistrer = [];
 
             // Classement
@@ -1599,13 +1747,34 @@ if (btnGenererAffectations) {
                 }
                 await new Promise(resolve => setTimeout(resolve, 10));
                 // Appel avec les affectations déjà préparées des calendriers précédents
-                const resultat = window.affecterLocauxFixes(
+                                let resultat = window.affecterLocauxFixes(
                     planning,
                     sallesAmphis,
                     effectifs,
                     affectationsPrecedentesGlobales,
                     donneesCalendrier.anneeUniversitaire
                 );
+
+                if (resultat && !resultat.succes) {
+                    const rattrapage = tenterAffectationAvecDeplacementMatieres(
+                        planning,
+                        sallesAmphis,
+                        effectifs,
+                        affectationsPrecedentesGlobales,
+                        donneesCalendrier.anneeUniversitaire,
+                        resultat
+                    );
+                    resultat = rattrapage.resultat;
+
+                    rattrapage.deplacements.forEach(d => {
+                        notesReamenagement.push(
+                            "🔄 " + documentCalendrier.id + " (" + d.filiereCode + ") : " +
+                            d.matiere + " déplacée de " + d.de + " vers " + d.vers +
+                            " [écart créneaux : " + d.ecartObtenu + "]"
+                        );
+                    });
+                }
+
 
                 if (!resultat || !Array.isArray(resultat.affectations)) {
                     calendriersEnErreur++;
@@ -1781,26 +1950,16 @@ if (btnGenererAffectations) {
                 statut.textContent = "Contrôles terminés. Enregistrement en cours...";
             }
 
-            if (calendriersAEnregistrer.length > 0) {
-                const batch = writeBatch(db);
-
+                       if (calendriersAEnregistrer.length > 0) {
                 for (const element of calendriersAEnregistrer) {
-                    batch.update(
+                    const planningPropre = JSON.parse(JSON.stringify(element.planning));
+                    await updateDoc(
                         doc(db, "calendriers", element.id),
-                        { planning: element.planning }
+                        { planning: planningPropre }
                     );
+                    calendriersEnregistres++;
                 }
 
-                await batch.commit();
-
-                calendriersEnregistres = calendriersAEnregistrer.length;
-
-                console.log(
-                    "Enregistrement groupé réussi :",
-                    calendriersEnregistres,
-                    "calendrier(s)."
-                );
-            }
 
             const bilan =
                 "Calendriers correspondant aux filtres : " +
