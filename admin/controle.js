@@ -958,6 +958,20 @@
             ));
         }
 
+// 2. AJOUTEZ LE BLOC D'ANOMALIE ICI :
+        if (!controleDates.valide) {
+            anomalies.push(creerAnomalie(
+                "DATE_EXCLUE_OU_DIMANCHE", true, "Examens sur une date exclue ou un dimanche", controleDates.erreurs
+            ));
+        }
+
+        if (controleGrille.incoherences.length > 0) {
+            anomalies.push(creerAnomalie(
+                "HORAIRE_INCOHERENT", false, "Horaires différents de la grille",
+                controleGrille.incoherences
+            ));
+        }
+        
         if (controleGrille.incoherences.length > 0) {
             anomalies.push(creerAnomalie(
                 "HORAIRE_INCOHERENT", false, "Horaires différents de la grille",
