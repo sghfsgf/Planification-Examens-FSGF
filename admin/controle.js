@@ -999,13 +999,7 @@
             ));
         }
         
-        if (controleGrille.incoherences.length > 0) {
-            anomalies.push(creerAnomalie(
-                "HORAIRE_INCOHERENT", false, "Horaires différents de la grille",
-                controleGrille.incoherences
-            ));
-        }
-
+      
         if (!controleGrille.grilleConnue) {
             anomalies.push(creerAnomalie(
                 "GRILLE_INCONNUE", false,
