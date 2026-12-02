@@ -618,6 +618,44 @@ async function executerImport(options) {
 
 function importerParametrage() {
 
+    const sessions = lireFeuilleSecurisee(classeur, "sessions")
+                .map(function (session) {
+                    const listeExclus = normaliserExcluImport(session.exclu);
+                    return {
+                        ...session,
+                        dateDebutAffichage: formaterDate(session.dateDebut),
+                        dateFinAffichage: formaterDate(session.dateFin),
+                        exclu: listeExclus,
+                        excluAffichage: listeExclus.join(", ")
+                    };
+                });
+
+    // Convertit la cellule Excel `exclu` (date unique numérique, texte ou liste séparée par , / ;)
+// en tableau propre de dates formatées ["JJ/MM/AAAA", ...]
+function normaliserExcluImport(valeurExclu) {
+    if (valeurExclu === undefined || valeurExclu === null || String(valeurExclu).trim() === "") {
+        return [];
+    }
+
+    if (typeof valeurExclu === "number" || valeurExclu instanceof Date) {
+        const dateFormatee = formaterDate(valeurExclu);
+        return dateFormatee ? [String(dateFormatee).trim()] : [];
+    }
+
+    return String(valeurExclu)
+        .split(/[,;|]+/)
+        .map(function (morceau) {
+            const propre = morceau.trim();
+            if (!propre) return "";
+            if (/^\d+(\.\d+)?$/.test(propre)) {
+                return String(formaterDate(Number(propre)) || "").trim();
+            }
+            return propre;
+        })
+        .filter(Boolean);
+}
+
+
     return executerImport({
 
         idFichier: "fichierParametrage",
