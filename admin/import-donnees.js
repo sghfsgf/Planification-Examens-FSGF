@@ -79,6 +79,14 @@ const CONFIG_IMPORT = {
         ]
     },
 
+    // Champs facultatifs autorisés dans Firestore (non bloquants si absents d'Excel)
+    champsOptionnels: {
+        sessions: [
+            "exclu",
+            "excluAffichage"
+        ]
+    },
+
     // true : supprime d'abord les anciens documents de la collection
     remplacerCollections: false
 };
@@ -322,6 +330,7 @@ function verifierColonnes(donnees) {
 
 
 // Ne garde que les champs du schéma (si la collection en a un)
+// Ne garde que les champs du schéma + champs optionnels autorisés
 function appliquerSchema(cleDonnees, lignes) {
 
     const schema = CONFIG_IMPORT.schemas[cleDonnees];
@@ -330,11 +339,14 @@ function appliquerSchema(cleDonnees, lignes) {
         return lignes;
     }
 
+    const optionnels = (CONFIG_IMPORT.champsOptionnels && CONFIG_IMPORT.champsOptionnels[cleDonnees]) || [];
+    const champsAutorises = [...schema, ...optionnels];
+
     return lignes.map(function (ligne) {
 
         const filtree = {};
 
-        schema.forEach(function (champ) {
+        champsAutorises.forEach(function (champ) {
             if (ligne[champ] !== undefined) {
                 filtree[champ] = ligne[champ];
             }
@@ -344,6 +356,7 @@ function appliquerSchema(cleDonnees, lignes) {
 
     });
 }
+
 
 
 // =====================================================
