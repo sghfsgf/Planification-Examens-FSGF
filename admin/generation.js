@@ -1519,6 +1519,17 @@ function aUnExamenAdjacent(filiere, celluleCandidate) {
 }
 
 
+// Vérifie si une filière a déjà une matière commune placée à cette date
+function aDejaUneMatiereCommuneCeJour(filiere, dateAffichage) {
+    return filiere.cellules.some(function (autreCellule) {
+        return (
+            autreCellule.estOccupee === true &&
+            autreCellule.estCommune === true &&
+            autreCellule.dateAffichage === dateAffichage
+        );
+    });
+}
+
 function placerMatieresCommunes(planning) {
 
     if (!planning) {
@@ -1538,11 +1549,17 @@ function placerMatieresCommunes(planning) {
     console.log("PLACEMENT DES MATIÈRES COMMUNES");
     console.log("------------------------------------------");
 
+    // Trier les matières communes : celles partagées par le plus grand nombre
+    // de filières en premier (elles sont plus difficiles à placer)
+    const matieresTriees = [...planning.matieresCommunes].sort(function (a, b) {
+        return (b.filieres?.length || 0) - (a.filieres?.length || 0);
+    });
+
     // -------------------------------------------------
     // Pour chaque matière commune
     // -------------------------------------------------
 
-    planning.matieresCommunes.forEach(function (matiereCommune) {
+    matieresTriees.forEach(function (matiereCommune) {
 
         const filieresConcernees = matiereCommune.filieres;
 
@@ -1553,13 +1570,6 @@ function placerMatieresCommunes(planning) {
             );
             return;
         }
-
-        // -------------------------------------------------
-        // Recherche d'une position disponible commune
-        // à toutes les filières concernées
-        // -------------------------------------------------
-
-        let positionChoisie = null;
 
         const premiereFiliere = planning.filieres.find(
             function (filiere) {
@@ -1578,74 +1588,83 @@ function placerMatieresCommunes(planning) {
         }
 
         // -------------------------------------------------
-        // On parcourt les cellules dans l'ordre
-        // date → créneau
+        // 1. Collecter toutes les positions valides :
+        //    - libre dans toutes les filières concernées
+        //    - pas d'examen adjacent le même jour
+        //    - AUCUNE autre matière commune le même jour
+        //      dans les filières concernées (1 commune / jour max)
         // -------------------------------------------------
 
-        for (
-            let i = 0;
-            i < premiereFiliere.cellules.length;
-            i++
-        ) {
+        const positionsValides = [];
 
-            const celluleCandidate =
-                premiereFiliere.cellules[i];
+        for (let i = 0; i < premiereFiliere.cellules.length; i++) {
 
-            // Vérifier que la même position existe
-            // et est libre dans toutes les filières
-            // concernées.
-            const positionDisponible =
-                filieresConcernees.every(
-                    function (filiereCode) {
+            const celluleCandidate = premiereFiliere.cellules[i];
 
-                        const filiere =
-                            planning.filieres.find(
-                                function (f) {
-                                    return (
-                                        f.filiereCode ===
-                                        filiereCode
-                                    );
-                                }
-                            );
+            const positionDisponible = filieresConcernees.every(
+                function (filiereCode) {
 
-                        if (!filiere) {
-                            return false;
+                    const filiere = planning.filieres.find(
+                        function (f) {
+                            return f.filiereCode === filiereCode;
                         }
+                    );
 
-                        const cellule =
-                            filiere.cellules.find(
-                                function (c) {
+                    if (!filiere) return false;
 
-                                    return (
-                                        c.dateAffichage ===
-                                            celluleCandidate.dateAffichage
-                                        &&
-                                        c.creneauOrdre ===
-                                            celluleCandidate.creneauOrdre
-                                    );
-
-                                }
-                            );
-
-                       if (!cellule || cellule.estOccupee !== false) {
-    return false;
-}
-
-return !aUnExamenAdjacent(
-    filiere,
-    cellule
-);
-
+                    // RÈGLE : Pas plus d'une matière commune par jour pour une filière
+                    if (aDejaUneMatiereCommuneCeJour(filiere, celluleCandidate.dateAffichage)) {
+                        return false;
                     }
-                );
+
+                    const cellule = filiere.cellules.find(
+                        function (c) {
+                            return (
+                                c.dateAffichage === celluleCandidate.dateAffichage &&
+                                c.creneauOrdre === celluleCandidate.creneauOrdre
+                            );
+                        }
+                    );
+
+                    if (!cellule || cellule.estOccupee !== false) {
+                        return false;
+                    }
+
+                    return !aUnExamenAdjacent(filiere, cellule);
+                }
+            );
 
             if (positionDisponible) {
-
-                positionChoisie = celluleCandidate;
-                break;
-
+                positionsValides.push(celluleCandidate);
             }
+        }
 
+        // -------------------------------------------------
+        // 2. Choisir la meilleure position :
+        //    - Priorité 1 : Le jour le plus tôt disponible
+        //      (Jour 1 pour la 1ère, Jour 2 pour la 2ème, etc.)
+        //    - Priorité 2 : Parmi les créneaux de ce jour,
+        //      celui qui a la charge globale la plus faible
+        // -------------------------------------------------
+
+        let positionChoisie = null;
+
+        if (positionsValides.length > 0) {
+            const premiereDateDisponible = positionsValides[0].dateAffichage;
+            const creneauxDuPremierJour = positionsValides.filter(
+                c => c.dateAffichage === premiereDateDisponible
+            );
+
+            const charges = calculerChargeDesCreneaux(planning);
+
+            creneauxDuPremierJour.sort(function (a, b) {
+                const chargeA = charges[obtenirCleCreneau(a)] || 0;
+                const chargeB = charges[obtenirCleCreneau(b)] || 0;
+                if (chargeA !== chargeB) return chargeA - chargeB;
+                return Number(a.creneauOrdre) - Number(b.creneauOrdre);
+            });
+
+            positionChoisie = creneauxDuPremierJour[0];
         }
 
         // -------------------------------------------------
@@ -1653,12 +1672,10 @@ return !aUnExamenAdjacent(
         // -------------------------------------------------
 
         if (!positionChoisie) {
-
             console.error(
-                "❌ Aucune position disponible pour la matière commune :",
+                "❌ Aucune position disponible (max 1 matière commune/jour) pour :",
                 matiereCommune.matiereLibelle
             );
-
             return;
         }
 
@@ -1668,69 +1685,37 @@ return !aUnExamenAdjacent(
 
         filieresConcernees.forEach(function (filiereCode) {
 
-            const filiere =
-                planning.filieres.find(
-                    function (f) {
-                        return f.filiereCode === filiereCode;
-                    }
-                );
+            const filiere = planning.filieres.find(
+                function (f) {
+                    return f.filiereCode === filiereCode;
+                }
+            );
 
-            if (!filiere) {
-                return;
-            }
+            if (!filiere) return;
 
-            const cellule =
-                filiere.cellules.find(
-                    function (c) {
+            const cellule = filiere.cellules.find(
+                function (c) {
+                    return (
+                        c.dateAffichage === positionChoisie.dateAffichage &&
+                        c.creneauOrdre === positionChoisie.creneauOrdre
+                    );
+                }
+            );
 
-                        return (
-                            c.dateAffichage ===
-                                positionChoisie.dateAffichage
-                            &&
-                            c.creneauOrdre ===
-                                positionChoisie.creneauOrdre
-                        );
+            if (!cellule) return;
 
-                    }
-                );
-
-            if (!cellule) {
-                return;
-            }
-
-            cellule.matiereLibelle =
-                matiereCommune.matiereLibelle;
-
+            cellule.matiereLibelle = matiereCommune.matiereLibelle;
             cellule.estOccupee = true;
             cellule.estCommune = true;
-
         });
 
         console.log(
             "✓ Matière commune placée :",
-            matiereCommune.matiereLibelle
+            matiereCommune.matiereLibelle,
+            "| Date :", positionChoisie.dateAffichage,
+            "| Créneau :", positionChoisie.creneauOrdre,
+            "| Filières :", filieresConcernees.join(" / ")
         );
-
-        console.log(
-            "  Filières :",
-            filieresConcernees.join(" / ")
-        );
-
-        console.log(
-            "  Date :",
-            positionChoisie.dateAffichage
-        );
-
-        console.log(
-            "  Créneau :",
-            positionChoisie.creneauOrdre,
-            "(" +
-            (positionChoisie.heureDebutAffichage || "") +
-            " - " +
-            (positionChoisie.heureFinAffichage || "") +
-            ")"
-        );
-
     });
 
     // -------------------------------------------------
@@ -1742,25 +1727,15 @@ return !aUnExamenAdjacent(
     console.log("------------------------------------------");
 
     planning.filieres.forEach(function (filiere) {
-
-        const matieresPlacees =
-            filiere.cellules.filter(
-                function (cellule) {
-                  return cellule.estOccupee;
-                }
-            );
-
+        const matieresPlacees = filiere.cellules.filter(c => c.estOccupee);
         console.log(
-            filiere.filiereCode +
-            " → " +
-            matieresPlacees.length +
-            " matière(s) placée(s)"
+            filiere.filiereCode + " → " + matieresPlacees.length + " matière(s) placée(s)"
         );
-
     });
 
     return planning;
 }
+
 
 // =====================================================
 // TROUVER UNE POSITION POUR UNE MATIÈRE SPÉCIFIQUE
