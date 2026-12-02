@@ -2170,24 +2170,32 @@ window.diagnostiquerDatesAffectations = async function () {
 /* =====================================================
    VUE D'OCCUPATION PAR LOCAL (MATRICE LOCAUX × CRÉNEAUX)
 ===================================================== */
+/* =====================================================
+   VUE D'OCCUPATION PAR LOCAL (SANS MODIFIER SIAD.JS)
+===================================================== */
 
 document.addEventListener("click", async function (evenement) {
     const bouton = evenement.target.closest("#btnVueOccupationLocaux");
     if (!bouton) return;
 
     const zone = document.getElementById("zoneOccupationLocaux");
-    if (!zone) {
-        alert("Erreur : conteneur #zoneOccupationLocaux introuvable dans le HTML.");
+    if (!zone) return;
+
+    if (zone.dataset.affiche === "oui") {
+        zone.innerHTML = "";
+        zone.dataset.affiche = "non";
         return;
     }
 
-    const annee = document.getElementById("anneeAffectationSalles")?.value;
-    const semestre = document.getElementById("semestreAffectationSalles")?.value;
-    const regime = document.getElementById("regimeAffectationSalles")?.value;
-    const session = document.getElementById("sessionAffectationSalles")?.value;
+    const annee = document.getElementById("anneeSIAD")?.value
+        || document.getElementById("anneeAffectationSalles")?.value;
+    const session = document.getElementById("sessionSIAD")?.value
+        || document.getElementById("sessionAffectationSalles")?.value;
+    const semestre = document.getElementById("semestreAffectationSalles")?.value || "";
+    const regime = document.getElementById("regimeAffectationSalles")?.value || "";
 
-    if (!annee || !semestre || !regime || !session) {
-        zone.innerHTML = "<p style='color:#b45309;font-weight:bold;'>⚠️ Veuillez d'abord sélectionner l'Année, le Semestre, le Régime et la Session dans la section « Affectation des salles / amphis ».</p>";
+    if (!annee || !session) {
+        zone.innerHTML = "<p style='color:#b45309;font-weight:bold;'>⚠️ Sélectionnez d'abord une année universitaire et une session dans SIAD.</p>";
         return;
     }
 
@@ -2212,13 +2220,14 @@ document.addEventListener("click", async function (evenement) {
 
         const calendriersSession = snapshot.docs
             .map(d => ({ id: d.id, ...d.data() }))
-            .filter(c =>
-                c.statut === "publie" &&
-                String(c.anneeUniversitaire ?? "").trim() === annee &&
-                String(c.semestreCode ?? "").trim() === semestre &&
-                String(c.regimeCode ?? "").trim() === regime &&
-                String(c.sessionCode ?? "").trim() === session
-            );
+            .filter(c => {
+                if (c.statut !== "publie") return false;
+                if (String(c.anneeUniversitaire ?? "").trim() !== annee) return false;
+                if (String(c.sessionCode ?? "").trim() !== session) return false;
+                if (semestre && String(c.semestreCode ?? "").trim() !== semestre) return false;
+                if (regime && String(c.regimeCode ?? "").trim() !== regime) return false;
+                return true;
+            });
 
         if (calendriersSession.length === 0) {
             zone.innerHTML = "<p>Aucun calendrier publié trouvé pour cette sélection.</p>";
@@ -2266,7 +2275,6 @@ document.addEventListener("click", async function (evenement) {
                             }
                             mapOccupations.get(cleOcc).push({
                                 filiere: filiere.filiereCode,
-                                niveau: planning.niveauCode,
                                 matiere: cellule.matiereLibelle || "",
                                 effectif: nbEtudiants
                             });
@@ -2291,20 +2299,19 @@ document.addEventListener("click", async function (evenement) {
         });
 
         const table = document.createElement("table");
-        table.className = "tableau-calendrier";
+        table.className = "siad-table";
         table.style.borderCollapse = "collapse";
         table.style.width = "100%";
         table.style.fontSize = "13px";
 
         const thead = document.createElement("thead");
-
         const trDates = document.createElement("tr");
         const thLocal = document.createElement("th");
         thLocal.textContent = "LOCAL (CAPACITÉ)";
         thLocal.rowSpan = 2;
         thLocal.style.position = "sticky";
         thLocal.style.left = "0";
-        thLocal.style.background = "#1e293b";
+        thLocal.style.background = "#163A5F";
         thLocal.style.color = "#ffffff";
         thLocal.style.zIndex = "2";
         trDates.appendChild(thLocal);
@@ -2321,7 +2328,7 @@ document.addEventListener("click", async function (evenement) {
         groupesDates.forEach(g => {
             g.creneaux.forEach(cr => {
                 const th = document.createElement("th");
-                th.textContent = cr.horaire;
+                th.textContent = "C" + cr.ordre + " (" + cr.horaire + ")";
                 trCreneaux.appendChild(th);
             });
         });
@@ -2334,7 +2341,7 @@ document.addEventListener("click", async function (evenement) {
             const capacite = Number(salle.capacite);
             const tr = document.createElement("tr");
 
-            const tdNom = document.createElement("td");
+            const tdNom = document.createElement("th");
             tdNom.innerHTML = "<strong>" + salle.code + "</strong> <span style='color:#64748b;'>(" + capacite + " pl.)</span>";
             tdNom.style.position = "sticky";
             tdNom.style.left = "0";
@@ -2386,13 +2393,5 @@ document.addEventListener("click", async function (evenement) {
         });
 
         table.appendChild(tbody);
-        zone.innerHTML = "";
-        zone.appendChild(table);
+        const wrapper = document.createElement("div");
 
-    } catch (erreur) {
-        console.error("Erreur vue occupation par local :", erreur);
-        zone.innerHTML = "<p style='color:red;'>❌ Erreur : " + erreur.message + "</p>";
-    } finally {
-        bouton.disabled = false;
-    }
-});
