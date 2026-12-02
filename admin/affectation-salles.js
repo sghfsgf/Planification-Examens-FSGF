@@ -546,7 +546,10 @@ function rechercherMeilleureCombinaisonLocaux(
     const PART_MIN = 10;
     const partMinEffective = Math.min(PART_MIN, eff);
     // Plafond dynamique réaliste : 1 local jusqu'à 24 étudiants, 2 jusqu'à 48, 3 jusqu'à 72, max 4
-    const maxLocauxAutorises = Math.min(3, Math.max(1, Math.ceil(eff / 24)));
+      // 3 locaux maximum pour les filières standard, jusqu'à 5 locaux pour les mégapromotions (>= 130 étudiants)
+    const plafondLocaux = eff >= 130 ? 5 : 3;
+    const maxLocauxAutorises = Math.min(plafondLocaux, Math.max(1, Math.ceil(eff / 24)));
+
     const MAX_VISITES = 5000;
     const MAX_CANDIDATS_BRANCHE = 6;
 
