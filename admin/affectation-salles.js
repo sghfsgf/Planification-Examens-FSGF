@@ -10,7 +10,7 @@ import {
     collection,
     onSnapshot,
     doc,
-    writeBatch
+    updateDoc
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
 
 // =================================================
