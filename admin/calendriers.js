@@ -627,7 +627,7 @@ async function operationCalendrier(type) {
 
 }
         
-       else if (type === 'enregistrer') {
+        else if (type === 'enregistrer') {
     const planning = window.planningCalendrierAdmin;
     if (String(planning.niveauCode).trim() !== selection[0] || String(planning.sessionCode).trim() !== selection[3]) {
         throw new Error('Le planning ne correspond pas aux filtres.');
@@ -643,39 +643,28 @@ async function operationCalendrier(type) {
         throw new Error('Aucune matière prévue ou planning incomplet.');
     }
 
-    const resultat = controle(planning);
-    afficherEtatMatieresCalendrier(resultat);
+    const resultat = controle(planning, { sessionCode: selection[3] });
 
-    // 1. Si des anomalies sont détectées, afficher la raison exacte et laisser l'admin décider
-    if (resultat?.valide !== true || resultat?.matieresPlacees?.valide !== true) {
-        const details = [
-            ...(resultat?.anomaliesBloquantes || []).map(a => "• " + a),
-            ...(resultat?.matieresPlacees?.valide !== true ? ["• Des matières ne sont pas placées."] : [])
-        ].join("\n");
-
-        const forcer = confirm(
-            "⚠️ Le contrôle a détecté des anomalies :\n" +
-            details +
-            "\n\nVoulez-vous quand même enregistrer ce calendrier pour pouvoir le publier ?"
-        );
-        if (!forcer) return;
+    // Sécurité absolue : bloquer uniquement si une matière a été détruite/manquante
+    if (resultat?.matieresPlacees?.valide !== true) {
+        throw new Error('Enregistrement bloqué : des matières sont manquantes ou en doublon.');
     }
 
-    // 2. Enregistrement effectif
+    // Enregistrement autorisé même si déséquilibré ou modifié manuellement
     const resultatSauvegarde = await api.enregistrerCalendrier(clonerPlanning(planning));
     if (!resultatSauvegarde?.id) {
-        throw new Error('Enregistrement échoué : aucun identifiant retourné (vérifiez les données de session).');
+        throw new Error('Enregistrement échoué : aucun identifiant retourné.');
     }
 
-    // 3. Mettre à jour l'état et activer immédiatement le bouton Publier
     etatCalendrier.savedId = resultatSauvegarde.id;
     etatCalendrier.fingerprint = empreintePlanning();
     etatCalendrier.dirty = false;
     etatCalendrier.published = false;
     actualiserActionsCalendrier();
 
-    retourCalendrier('✅ Calendrier enregistré en brouillon. Le bouton Publier est maintenant actif.');
+    retourCalendrier('✅ Calendrier enregistré en brouillon. Vous pouvez maintenant cliquer sur Publier.');
 }
+
  else {
             const id = etatCalendrier.savedId; const fingerprint = empreintePlanning();
             const publie = await api.publierCalendrier(id);
@@ -1376,7 +1365,6 @@ document.addEventListener(
 
         const matiereCible =
             cellule2.matiereLibelle || "";
-
         // =================================================
         // RECHERCHER LES FILIÈRES DE LA MATIÈRE SOURCE
         // =================================================
@@ -1384,19 +1372,14 @@ document.addEventListener(
         const filieresAvecMatiereSource =
             planning.filieres.filter(
                 function (filiere) {
-
                     return filiere.cellules.some(
                         function (cellule) {
-
                             return (
                                 cellule.estOccupee &&
-                                cellule.matiereLibelle ===
-                                matiereSource
+                                cellule.matiereLibelle === matiereSource
                             );
-
                         }
                     );
-
                 }
             );
 
@@ -1405,223 +1388,141 @@ document.addEventListener(
             filieresAvecMatiereSource.length >= 2;
 
         // =================================================
-        // CAS 1 : MATIÈRE COMMUNE
+        // PROTECTION : NE JAMAIS ÉCRASER / DÉTRUIRE UNE MATIÈRE
         // =================================================
 
         if (estMatiereCommune) {
-
-            console.log(
-                "🔗 Matière commune détectée :",
-                matiereSource
-            );
-
-            console.log(
-                "Filières concernées :",
-                filieresAvecMatiereSource.map(
-                    function (filiere) {
-                        return filiere.filiereCode;
-                    }
-                )
-            );
-
-            // -------------------------------------------------
-            // Vérifier que le créneau cible est libre
-            // dans toutes les filières concernées
-            // -------------------------------------------------
-
-            const cibleLibrePourToutes =
-                filieresAvecMatiereSource.every(
-                    function (filiere) {
-
-                        const celluleCible =
-                            filiere.cellules[index2];
-
-                        return (
-                            celluleCible &&
-                            (
-                                !celluleCible.estOccupee ||
-                                celluleCible.matiereLibelle ===
-                                matiereSource
-                            )
-                        );
-
-                    }
-                );
-
-          
-                     if (!cibleLibrePourToutes) {
-                         premiereCelluleSelectionnee.style.outline = "";
-                         premiereCelluleSelectionnee = null;
-                         alert(
-                           "Déplacement impossible : le créneau cible est déjà occupé dans une filière concernée."
-                           );
-                         return;
-                                   }
-
-
-            // -------------------------------------------------
-            // Déplacer la matière commune
-            // dans toutes les filières concernées
-            // -------------------------------------------------
-
-            filieresAvecMatiereSource.forEach(
+            // Vérifier qu'aucune matière (ni source ni autre) n'est détruite
+            const cibleLibrePourToutes = filieresAvecMatiereSource.every(
                 function (filiere) {
-
-                    const celluleSource =
-                        filiere.cellules.find(
-                            function (cellule) {
-
-                                return (
-                                    cellule.estOccupee &&
-                                    cellule.matiereLibelle ===
-                                    matiereSource
-                                );
-
-                            }
-                        );
-
-                    const celluleCible =
-                        filiere.cellules[index2];
-
-                    if (
-                        celluleSource &&
-                        celluleCible
-                    ) {
-
-                        celluleSource.matiereLibelle =
-                            "";
-
-                        celluleSource.estOccupee =
-                            false;
-
-                        celluleCible.matiereLibelle =
-                            matiereSource;
-
-                        celluleCible.estOccupee =
-                            true;
-                    }
-
+                    const celluleCible = filiere.cellules[index2];
+                    return (
+                        celluleCible &&
+                        (!celluleCible.estOccupee || celluleCible.matiereLibelle === matiereSource)
+                    );
                 }
             );
 
-            console.log(
-                "🔗 Matière commune déplacée simultanément."
-            );
-
-        }
-
-        // =================================================
-        // CAS 2 : MATIÈRE SPÉCIFIQUE
-        // =================================================
-
-        else {
-
-            if (filiere1 !== filiere2) {
-                premiereCelluleSelectionnee.style.outline = '';
+            if (!cibleLibrePourToutes) {
+                premiereCelluleSelectionnee.style.outline = "";
                 premiereCelluleSelectionnee = null;
-                retourCalendrier('Échange refusé : les matières spécifiques doivent rester dans leur filière.');
+                alert("⛔ Action impossible : le créneau cible est déjà occupé dans au moins une filière concernée (aucune matière ne peut être écrasée).");
                 return;
             }
-            console.log("📘 Matière spécifique : échange des cellules.");
 
-            const matiereLibelle1 =
-                cellule1.matiereLibelle;
-
-            const estOccupee1 =
-                cellule1.estOccupee;
-
-            cellule1.matiereLibelle =
-                cellule2.matiereLibelle;
-
-            cellule1.estOccupee =
-                cellule2.estOccupee;
-
-            cellule2.matiereLibelle =
-                matiereLibelle1;
-
-            cellule2.estOccupee =
-                estOccupee1;
-
-            console.log(
-                "🔄 Matière spécifique échangée."
-               );
-            deplacementMatiereSpecifiqueEffectue = true;
-        }
-        
-        // =================================================
-        // CONTRÔLE DU PLANNING MODIFIÉ
-        // Uniquement pour les matières communes
-        // =================================================
-
-        if (estMatiereCommune) {
-
-            console.log(
-                "🔎 Contrôle du planning après déplacement d'une matière commune..."
-            );
-
-            const resultat =
-                window.controleExamens.verifierPlanningGlobal(
-                    planning
+            // Déplacer la matière commune sur toutes les filières concernées
+            filieresAvecMatiereSource.forEach(function (filiere) {
+                const celluleSource = filiere.cellules.find(
+                    c => c.estOccupee && c.matiereLibelle === matiereSource
                 );
+                const celluleCible = filiere.cellules[index2];
 
-            console.log(
-                "Résultat du contrôle :",
-                resultat
-            );
+                if (celluleSource && celluleCible) {
+                    celluleSource.matiereLibelle = "";
+                    celluleSource.estOccupee = false;
+                    celluleSource.estCommune = false;
 
-            // =============================================
-            // MODIFICATION REFUSÉE SI PLANNING INVALIDE
-            // =============================================
-
-            if (!resultat || !resultat.valide) {
-
-                console.warn(
-                    "⚠️ Modification annulée : planning non valide."
-                );
-
-                window.planningCalendrierAdmin =
-                    clonerPlanning(
-                        planningAvantModification
-                    );
-
-                afficherPlanning(
-                    window.planningCalendrierAdmin
-                );
-
-                premiereCelluleSelectionnee = null;
-
-                alert(
-                    "Vous ne pouvez pas faire ce déplacement : le planning deviendrait non valide."
-                );
-
-                return;
-            }
+                    celluleCible.matiereLibelle = matiereSource;
+                    celluleCible.estOccupee = true;
+                    celluleCible.estCommune = true;
+                }
+            });
 
         } else {
+            // Matière spécifique : doit rester dans sa filière et ne pas écraser une matière commune
+            if (filiere1 !== filiere2) {
+                premiereCelluleSelectionnee.style.outline = "";
+                premiereCelluleSelectionnee = null;
+                alert("⛔ Action impossible : une matière spécifique doit rester sur la ligne de sa filière.");
+                return;
+            }
 
-            console.log(
-                "📘 Matière spécifique : aucun contrôle global après déplacement."
-            );
+            if (cellule2.estOccupee && cellule2.estCommune === true) {
+                premiereCelluleSelectionnee.style.outline = "";
+                premiereCelluleSelectionnee = null;
+                alert("⛔ Action impossible : la cellule cible contient une matière commune.");
+                return;
+            }
 
+            // Échange propre (aucune matière perdue)
+            const matiereLibelle1 = cellule1.matiereLibelle;
+            const estOccupee1 = cellule1.estOccupee;
+            const estCommune1 = cellule1.estCommune || false;
+
+            cellule1.matiereLibelle = cellule2.matiereLibelle;
+            cellule1.estOccupee = cellule2.estOccupee;
+            cellule1.estCommune = cellule2.estCommune || false;
+
+            cellule2.matiereLibelle = matiereLibelle1;
+            cellule2.estOccupee = estOccupee1;
+            cellule2.estCommune = estCommune1;
         }
+
         // =================================================
-        // MODIFICATION ACCEPTÉE
+        // ANALYSER L'IMPACT DU DÉPLACEMENT ET DEMANDER CONFIRMATION
         // =================================================
 
-      window.planningCalendrierAdmin =
-    planning;
-invaliderCalendrier();
+        if (window.controleExamens && typeof window.controleExamens.verifierPlanningGlobal === "function") {
+            const resultat = window.controleExamens.verifierPlanningGlobal(planning, {
+                silencieux: true,
+                sessionCode: planning.sessionCode
+            });
 
-console.log(
-    "✅ Modification acceptée : planning mis à jour."
-);
+            const impacts = [];
+
+            // 1. Créneaux consécutifs
+            if (resultat?.creneauxSuccessifs && !resultat.creneauxSuccessifs.valide) {
+                impacts.push("• Deux examens se suivent le même jour dans une filière.");
+            }
+
+            // 2. Matières communes (ex: 2 matières communes le même jour)
+            if (resultat?.matieresCommunes && !resultat.matieresCommunes.valide) {
+                resultat.matieresCommunes.erreurs.forEach(err => {
+                    impacts.push("• " + err.erreur + " (" + err.filiereCode + ").");
+                });
+            }
+
+            // 3. Équilibrage des créneaux (écart Min/Max)
+            if (resultat?.equilibrage && resultat.equilibrage.valide) {
+                const eq = resultat.equilibrage;
+                if (eq.ecart > 1) {
+                    impacts.push(
+                        "• Déséquilibre des créneaux : écart de " + eq.ecart +
+                        " matière(s) entre le créneau le plus chargé (" + eq.maximum +
+                        ") et le moins chargé (" + eq.minimum + ") — niveau : " + eq.equilibre + "."
+                    );
+                }
+            }
+
+            // Si un impact est détecté, afficher le détail et demander OK / Annuler
+            if (impacts.length > 0) {
+                const continuer = confirm(
+                    "⚠️ Conséquences de ce déplacement :\n\n" +
+                    impacts.join("\n") +
+                    "\n\nCliquez sur OK pour valider ce déplacement malgré tout, ou Annuler pour revenir en arrière."
+                );
+
+                if (!continuer) {
+                    window.planningCalendrierAdmin = clonerPlanning(planningAvantModification);
+                    premiereCelluleSelectionnee.style.outline = "";
+                    premiereCelluleSelectionnee = null;
+                    afficherPlanning(window.planningCalendrierAdmin);
+                    retourCalendrier("Déplacement annulé.");
+                    return;
+                }
+            }
+        }
+
         // =================================================
-        // RÉAFFICHER LE CALENDRIER
+        // DÉPLACEMENT VALIDÉ PAR L'UTILISATEUR
         // =================================================
 
-        afficherPlanning(
-            window.planningCalendrierAdmin
-        );
+        window.planningCalendrierAdmin = planning;
+        invaliderCalendrier();
+        afficherPlanning(window.planningCalendrierAdmin);
+        premiereCelluleSelectionnee = null;
+        retourCalendrier("✅ Déplacement effectué. Vous pouvez maintenant Enregistrer puis Publier.");
+
 
         // =================================================
         // RÉINITIALISER LA SÉLECTION
