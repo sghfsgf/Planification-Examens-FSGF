@@ -773,6 +773,80 @@
     }
 
     // =====================================================
+    // 6 ter. Vérifier qu'aucun examen n'est placé un dimanche ou une date exclue
+    // =====================================================
+
+    function verifierDatesAutorisees(planning, options = {}) {
+        const journal = creerJournal(options.silencieux);
+        const erreurs = [];
+
+        if (!planning) {
+            return { valide: false, erreurs: [] };
+        }
+
+        const sessionCode = String(
+            options.sessionCode ?? planning.sessionCode ?? ""
+        ).trim();
+
+        const session = (
+            window.generationExamens &&
+            typeof window.generationExamens.obtenirSession === "function" &&
+            sessionCode
+        ) ? window.generationExamens.obtenirSession(sessionCode) : null;
+
+        const joursExclus = new Set();
+        if (session && session.exclu) {
+            const brut = Array.isArray(session.exclu)
+                ? session.exclu
+                : String(session.exclu).split(/[,;|]+/);
+
+            brut.forEach(function (val) {
+                const str = String(val ?? "").trim();
+                if (!str) return;
+                const mFR = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                const iso = mFR
+                    ? mFR[3] + "-" + mFR[2].padStart(2, "0") + "-" + mFR[1].padStart(2, "0")
+                    : jourCivilStrict(str);
+                if (iso) joursExclus.add(iso);
+            });
+        }
+
+        (planning.filieres || []).forEach(function (filiere) {
+            (filiere.cellules || []).forEach(function (cellule) {
+                if (cellule.estOccupee !== true) return;
+
+                const jourISO = jourCivilStrict(cellule.date);
+                if (!jourISO) return;
+
+                const d = new Date(jourISO + "T00:00:00");
+                if (d.getDay() === 0) {
+                    erreurs.push({
+                        filiereCode: filiere.filiereCode,
+                        matiereLibelle: cellule.matiereLibelle,
+                        date: cellule.dateAffichage || jourISO,
+                        erreur: "Examen programmé un dimanche"
+                    });
+                } else if (joursExclus.has(jourISO)) {
+                    erreurs.push({
+                        filiereCode: filiere.filiereCode,
+                        matiereLibelle: cellule.matiereLibelle,
+                        date: cellule.dateAffichage || jourISO,
+                        erreur: "Examen programmé sur une date exclue de la session"
+                    });
+                }
+            });
+        });
+
+        const valide = erreurs.length === 0;
+        if (!valide) {
+            journal.warn("⚠️ Examens sur des dates interdites/exclues :", erreurs);
+        }
+
+        return { valide: valide, erreurs: erreurs };
+    }
+
+    
+    // =====================================================
     // 7. Contrôle global du planning
     //
     // options :
