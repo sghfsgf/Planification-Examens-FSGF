@@ -764,19 +764,33 @@ function mettreAJourTitreCalendrier(planning = null) {
                 return;
             }
 
-            filiere.cellules.forEach(function (cellule) {
+                 filiere.cellules.forEach(function (cellule) {
 
                 if (!cellule.estOccupee) {
                     return;
                 }
 
-                const valeurDate =
+                let valeurDate =
                     cellule.dateAffichage || cellule.date;
 
                 if (!valeurDate) {
                     return;
                 }
 
+                // Si c'est un Timestamp Firestore
+                if (typeof valeurDate.toDate === "function") {
+                    dates.push(valeurDate.toDate());
+                    return;
+                }
+
+                // Si c'est déjà un objet Date JavaScript
+                if (valeurDate instanceof Date) {
+                    dates.push(valeurDate);
+                    return;
+                }
+
+                // Sinon on s'assure que c'est du texte avant d'utiliser .match()
+                valeurDate = String(valeurDate).trim();
                 let correspondance;
 
                 // Format AAAA-MM-JJ
@@ -794,12 +808,12 @@ function mettreAJourTitreCalendrier(planning = null) {
                 }
 
                 // Formats JJ-MM-AAAA ou JJ/MM/AAAA
-               else if (
-    (correspondance =
-        valeurDate.match(
-    /^(\d{2})[-\/](\d{2})[-\/](\d{4})$/
-))
-) {
+                else if (
+                    (correspondance =
+                        valeurDate.match(
+                            /^(\d{2})[-\/](\d{2})[-\/](\d{4})$/
+                        ))
+                ) {
                     dates.push(new Date(
                         Number(correspondance[3]),
                         Number(correspondance[2]) - 1,
@@ -808,6 +822,7 @@ function mettreAJourTitreCalendrier(planning = null) {
                 }
 
             });
+
 
         });
 
