@@ -1203,7 +1203,8 @@ function tenterAffectationAvecDeplacementMatieres(
 
     const deplacementsEffectues = [];
     let meilleurResultat = resultatInitial;
-    const paliersEcart =;
+    const paliersEcart = new Array(2, 3, 4);
+
 
     for (const seuilEcartMax of paliersEcart) {
         const filieresRestantes = (meilleurResultat.affectations || [])
@@ -1959,7 +1960,7 @@ if (btnGenererAffectations) {
                     );
                     calendriersEnregistres++;
                 }
-
+           }
 
             const bilan =
                 "Calendriers correspondant aux filtres : " +
