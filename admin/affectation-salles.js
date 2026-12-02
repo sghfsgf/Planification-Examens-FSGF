@@ -345,20 +345,21 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
         const donnees = documentCalendrier.data();
         const planning = donnees.planning;
 
-        // Demande = effectif total du calendrier + effectifMax = plus grosse filière du calendrier
-        let demande = 0;
-        let effectifMax = 0;
+        const vecteurEffectifs = [];
         if (planning && Array.isArray(planning.filieres)) {
             for (const f of planning.filieres) {
                 try {
-                    const eff = lireEffectifStrict(effectifs, donnees.anneeUniversitaire, planning.niveauCode, f.filiereCode);
-                    demande += eff;
-                    if (eff > effectifMax) {
-                        effectifMax = eff;
-                    }
-                } catch (_) { /* filière sans effectif : ignorée pour le classement */ }
+                    const eff = lireEffectifStrict(
+                        effectifs,
+                        donnees.anneeUniversitaire,
+                        planning.niveauCode,
+                        f.filiereCode
+                    );
+                    vecteurEffectifs.push(eff);
+                } catch (_) { /* filière sans effectif ignorée */ }
             }
         }
+        vecteurEffectifs.sort((a, b) => b - a);
 
         const cleGroupe = [
             donnees.anneeUniversitaire || "",
@@ -370,125 +371,74 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
         return {
             document: documentCalendrier,
             cleGroupe: cleGroupe,
-            niveauCode:
-                (planning && planning.niveauCode) ||
-                donnees.niveauCode ||
-                "",
-            vecteur: construireVecteurPrioriteNiveau(planning),
-            demande: demande,
-            effectifMax: effectifMax,
-            planningValide:
-                !!planning && Array.isArray(planning.filieres)
+            niveauCode: (planning && planning.niveauCode) || donnees.niveauCode || "",
+            vecteurEffectifs: vecteurEffectifs,
+            vecteurMatieres: construireVecteurPrioriteNiveau(planning),
+            planningValide: !!planning && Array.isArray(planning.filieres)
         };
     });
 
-    // Regrouper les calendriers par groupe et par niveau.
     const groupesNiveaux = new Map();
 
     elements.forEach(function (element) {
-        const cleNiveau =
-            element.cleGroupe + "|" + element.niveauCode;
-
+        const cleNiveau = element.cleGroupe + "|" + element.niveauCode;
         if (!groupesNiveaux.has(cleNiveau)) {
             groupesNiveaux.set(cleNiveau, {
                 cleGroupe: element.cleGroupe,
                 niveauCode: element.niveauCode,
                 elements: [],
-                vecteur: [],
-                demande: 0,
-                effectifMax: 0
+                vecteurEffectifs: [],
+                vecteurMatieres: []
             });
         }
-
-        groupesNiveaux.get(cleNiveau).demande += element.demande;
-        groupesNiveaux.get(cleNiveau).effectifMax = Math.max(
-            groupesNiveaux.get(cleNiveau).effectifMax,
-            element.effectifMax
-        );
         groupesNiveaux.get(cleNiveau).elements.push(element);
     });
 
-    // Construire le vecteur de priorité global de chaque niveau.
     groupesNiveaux.forEach(function (groupe) {
-        groupe.vecteur = groupe.elements
-            .filter(function (element) {
-                return element.planningValide;
-            })
-            .flatMap(function (element) {
-                return element.vecteur;
-            })
-            .sort(function (a, b) {
-                return b - a;
-            });
+        groupe.vecteurEffectifs = groupe.elements
+            .flatMap(e => e.vecteurEffectifs)
+            .sort((a, b) => b - a);
+
+        groupe.vecteurMatieres = groupe.elements
+            .filter(e => e.planningValide)
+            .flatMap(e => e.vecteurMatieres)
+            .sort((a, b) => b - a);
     });
+
+    function comparerVecteurs(vA, vB) {
+        const longueur = Math.min(vA.length, vB.length);
+        for (let i = 0; i < longueur; i++) {
+            if (vA[i] !== vB[i]) return vB[i] - vA[i];
+        }
+        return vB.length - vA.length;
+    }
 
     const niveauxTries = Array.from(groupesNiveaux.values());
 
     niveauxTries.sort(function (a, b) {
-        const comparaisonGroupe =
-            a.cleGroupe.localeCompare(b.cleGroupe);
+        const comparaisonGroupe = a.cleGroupe.localeCompare(b.cleGroupe);
+        if (comparaisonGroupe !== 0) return comparaisonGroupe;
 
-        if (comparaisonGroupe !== 0) {
-            return comparaisonGroupe;
-        }
+        // 1. Tailles individuelles décroissantes des filières (L1/L2 passent avant MR/MP)
+        const cmpEffectifs = comparerVecteurs(a.vecteurEffectifs, b.vecteurEffectifs);
+        if (cmpEffectifs !== 0) return cmpEffectifs;
 
-        // 0. PRIORITÉ ABSOLUE : Les niveaux contenant une mégapromotion (>= 150 étudiants, ex: LISI 1)
-        //    réservent leurs amphis avant qu'ils ne soient fragmentés par des petits groupes.
-        const megaA = a.effectifMax >= 150;
-        const megaB = b.effectifMax >= 150;
-        if (megaA !== megaB) {
-            return megaA ? -1 : 1;
-        }
-
-        // 1. PRIORITÉ MÉTIER : Vecteur de nombre de matières programmées par filière
-        const longueur = Math.min(
-            a.vecteur.length,
-            b.vecteur.length
-        );
-
-        for (let i = 0; i < longueur; i++) {
-            if (a.vecteur[i] !== b.vecteur[i]) {
-                return b.vecteur[i] - a.vecteur[i];
-            }
-        }
-
-        if (a.vecteur.length !== b.vecteur.length) {
-            return b.vecteur.length - a.vecteur.length;
-        }
-
-        // 2. Effectif total décroissant
-        if (a.demande !== b.demande) {
-            return b.demande - a.demande;
-        }
+        // 2. À tailles égales : nombre de matières programmées
+        const cmpMatieres = comparerVecteurs(a.vecteurMatieres, b.vecteurMatieres);
+        if (cmpMatieres !== 0) return cmpMatieres;
 
         return a.niveauCode.localeCompare(b.niveauCode);
     });
 
-    // Dans chaque niveau, traiter d'abord les calendriers
-    // dont le vecteur de priorité est le plus élevé.
     const resultats = [];
 
     niveauxTries.forEach(function (groupe) {
         groupe.elements.sort(function (a, b) {
-            if (a.planningValide !== b.planningValide) {
-                return a.planningValide ? -1 : 1;
-            }
-
-            const longueur = Math.min(
-                a.vecteur.length,
-                b.vecteur.length
-            );
-
-            for (let i = 0; i < longueur; i++) {
-                if (a.vecteur[i] !== b.vecteur[i]) {
-                    return b.vecteur[i] - a.vecteur[i];
-                }
-            }
-
-            if (a.vecteur.length !== b.vecteur.length) {
-                return b.vecteur.length - a.vecteur.length;
-            }
-
+            if (a.planningValide !== b.planningValide) return a.planningValide ? -1 : 1;
+            const cmpEff = comparerVecteurs(a.vecteurEffectifs, b.vecteurEffectifs);
+            if (cmpEff !== 0) return cmpEff;
+            const cmpMat = comparerVecteurs(a.vecteurMatieres, b.vecteurMatieres);
+            if (cmpMat !== 0) return cmpMat;
             return a.document.id.localeCompare(b.document.id);
         });
 
@@ -497,24 +447,21 @@ function classerCalendriersPourAffectation(documents, effectifs = []) {
         });
     });
 
-    console.log("Classement des calendriers par niveau :");
-
     console.table(
         niveauxTries.map(function (groupe, ordre) {
             return {
                 ordre: ordre + 1,
                 groupe: groupe.cleGroupe,
                 niveau: groupe.niveauCode,
-                effectifMax: groupe.effectifMax,
-                effectifTotal: groupe.demande,
-                vecteurPriorite: groupe.vecteur.join(", "),
-                nombreCalendriers: groupe.elements.length
+                effectifsFilieres: groupe.vecteurEffectifs.join(", "),
+                matieresFilieres: groupe.vecteurMatieres.join(", ")
             };
         })
     );
 
     return resultats;
 }
+
 
 window.classerCalendriersPourAffectation = classerCalendriersPourAffectation;
 
