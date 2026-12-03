@@ -9,8 +9,9 @@ import {
     getDocs,
     query,
     where
-} from "https://gstatic.com";
-import { app } from "../firebase-config.js";
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+import { app } from
+    "../firebase-config.js";
 
 const db = getFirestore(app);
 
