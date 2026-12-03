@@ -2386,16 +2386,21 @@ document.addEventListener("click", async function (evenement) {
                         "<div style='margin-top:4px;font-size:11px;font-weight:bold;'>" +
                         totalEtudiants + "/" + capacite + " pl. (" + taux + "%)</div>";
 
-                    if (totalEtudiants > capacite) {
-                        td.style.backgroundColor = "#fee2e2";
-                        td.style.color = "#991b1b";
+                                        if (totalEtudiants > capacite) {
+                        // Surcharge (> 100%) : Rouge vif franc + bordure rouge
+                        td.style.setProperty("background-color", "#fecaca", "important");
+                        td.style.setProperty("color", "#7f1d1d", "important");
+                        td.style.setProperty("border", "2px solid #dc2626", "important");
                     } else if (taux >= 85) {
-                        td.style.backgroundColor = "#ffedd5";
-                        td.style.color = "#9a3412";
+                        // Forte occupation (>= 85%) : Jaune ambré / Doré bien distinct du rouge
+                        td.style.setProperty("background-color", "#fef08a", "important");
+                        td.style.setProperty("color", "#854d0e", "important");
                     } else {
-                        td.style.backgroundColor = "#e0f2fe";
-                        td.style.color = "#075985";
+                        // Occupé normal (< 85%) : Bleu ciel doux
+                        td.style.setProperty("background-color", "#dbeafe", "important");
+                        td.style.setProperty("color", "#1e40af", "important");
                     }
+
 }
 tr.appendChild(td);
 });
