@@ -2411,12 +2411,41 @@ wrapper.appendChild(table);
         }
         zone.style.cssText = "display:block !important; width:100% !important; min-height:300px !important; margin-top:15px; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
         wrapper.style.cssText = "display:block !important; width:100% !important; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
+        // Titre + Légende des couleurs
+        const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.[0]?.textContent?.trim() || session;
+        const enteteOccupation = document.createElement("div");
+        enteteOccupation.style.cssText = "margin-bottom: 12px; padding: 12px 14px; background: #ffffff; border: 1px solid #d5dfea; border-radius: 8px;";
+        enteteOccupation.innerHTML = `
+            <h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">
+                🏢 Détail d'occupation par local — ${libelleSession} (${annee})
+            </h3>
+            <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155;">
+                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                    <span style="width: 14px; height: 14px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 3px; display: inline-block;"></span>
+                    <strong>Libre</strong> : local disponible
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                    <span style="width: 14px; height: 14px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 3px; display: inline-block;"></span>
+                    <strong>Occupé (&lt; 85 %)</strong> : remplissage normal
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                    <span style="width: 14px; height: 14px; background: #ffedd5; border: 1px solid #fdba74; border-radius: 3px; display: inline-block;"></span>
+                    <strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 6px;">
+                    <span style="width: 14px; height: 14px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 3px; display: inline-block;"></span>
+                    <strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée
+                </span>
+            </div>
+        `;
 
         zone.innerHTML = "";
+        zone.appendChild(enteteOccupation);
         zone.appendChild(wrapper);
         zone.dataset.affiche = "oui";
         bouton.textContent = "🙈 Masquer l'occupation par local";
         zone.scrollIntoView({ behavior: "smooth", block: "start" });
+
 } catch (erreur) {
 console.error("Erreur vue occupation par local :", erreur);
 zone.innerHTML = "❌ Erreur : " + erreur.message + "";
