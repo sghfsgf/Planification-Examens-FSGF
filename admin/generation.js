@@ -4212,4 +4212,105 @@ document.addEventListener("click", async function (evenement) {
     }
 });
 
+/* =====================================================
+   SUPPRESSION DIRECTE D'UNE FILIÈRE AU CLIC (ADMIN / CALENDRIERS)
+===================================================== */
+
+const styleSuppressionFiliereAdmin = document.createElement("style");
+styleSuppressionFiliereAdmin.textContent = `
+    #calendriers-admin tbody tr td:first-child,
+    #calendriers-admin tbody tr th:first-child {
+        cursor: pointer;
+        transition: background-color 0.15s, color 0.15s;
+    }
+    #calendriers-admin tbody tr td:first-child:hover,
+    #calendriers-admin tbody tr th:first-child:hover {
+        background-color: #fee2e2 !important;
+        color: #b91c1c !important;
+        text-decoration: line-through;
+    }
+`;
+document.head.appendChild(styleSuppressionFiliereAdmin);
+
+document.addEventListener("click", async function (evenement) {
+    const cellule = evenement.target.closest(
+        "#calendriers-admin tbody tr td:first-child, #calendriers-admin tbody tr th:first-child"
+    );
+    if (!cellule) return;
+
+    const section = document.getElementById("calendriers-admin");
+    const ligne = cellule.closest("tr");
+    const table = cellule.closest("table");
+    if (!section || !ligne || !table) return;
+
+    // Vérifier qu'on est bien sur le tableau des filières (1ère colonne = FILIÈRE)
+    const premiereEntete = table.querySelector("thead th")?.textContent?.trim().toUpperCase() || "";
+    if (!premiereEntete.includes("FILI")) return;
+
+    const codeFiliere = cellule.textContent.trim();
+    if (!codeFiliere || codeFiliere.toLowerCase().includes("aucun")) return;
+
+    const confirme = confirm(
+        `⚠️ Voulez-vous vraiment supprimer la filière "${codeFiliere}" de ce calendrier ?`
+    );
+    if (!confirme) return;
+
+    // Récupérer toutes les valeurs actuellement sélectionnées dans les menus <select> de #calendriers-admin
+    const valeursFiltres = Array.from(section.querySelectorAll("select"))
+        .map(s => String(s.value || "").trim())
+        .filter(Boolean);
+
+    cellule.style.opacity = "0.5";
+
+    try {
+        const snap = await getDocs(collection(db, "calendriers"));
+        let nbMisAJour = 0;
+
+        for (const docSnap of snap.docs) {
+            const data = docSnap.data();
+            const filieres = data?.planning?.filieres;
+            if (!Array.isArray(filieres)) continue;
+
+            // Vérifier si le document correspond aux filtres sélectionnés dans #calendriers-admin
+            const infosDoc = [
+                String(data.anneeUniversitaire || "").trim(),
+                String(data.semestreCode || "").trim(),
+                String(data.regimeCode || "").trim(),
+                String(data.sessionCode || "").trim(),
+                String(data.niveauCode || "").trim()
+            ];
+
+            const correspondFiltres = valeursFiltres.every(val => infosDoc.includes(val));
+            if (!correspondFiltres) continue;
+
+            const contientFiliere = filieres.some(
+                f => String(f.filiereCode || "").trim().toUpperCase() === codeFiliere.toUpperCase()
+            );
+            if (!contientFiliere) continue;
+
+            const nouvellesFilieres = filieres.filter(
+                f => String(f.filiereCode || "").trim().toUpperCase() !== codeFiliere.toUpperCase()
+            );
+
+            await updateDoc(docSnap.ref, {
+                "planning.filieres": nouvellesFilieres,
+                modifieLe: serverTimestamp()
+            });
+            nbMisAJour++;
+        }
+
+        if (nbMisAJour > 0) {
+            ligne.remove();
+            alert(`✅ La filière "${codeFiliere}" a été supprimée de ce calendrier.`);
+        } else {
+            cellule.style.opacity = "1";
+            alert(`ℹ️ Aucun calendrier correspondant trouvé pour "${codeFiliere}".`);
+        }
+
+    } catch (erreur) {
+        cellule.style.opacity = "1";
+        console.error("❌ Erreur suppression filière :", erreur);
+        alert("❌ Erreur lors de la suppression : " + erreur.message);
+    }
+});
 
