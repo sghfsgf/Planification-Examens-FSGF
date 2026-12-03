@@ -2168,7 +2168,7 @@ window.diagnostiquerDatesAffectations = async function () {
 };
 
 /* =====================================================
-   VUE D'OCCUPATION PAR LOCAL (AVEC LÉGENDE & FILTRES RAPIDES)
+   VUE D'OCCUPATION PAR LOCAL (AVEC LÉGENDE, FILTRES & EXCEL)
 ===================================================== */
 
 document.addEventListener("click", async function (evenement) {
@@ -2398,8 +2398,8 @@ document.addEventListener("click", async function (evenement) {
                     const taux = capacite > 0 ? Math.round((totalEtudiants / capacite) * 100) : 0;
 
                     const details = liste.map(item =>
-"" + item.filiere + "" +
-(item.effectif ? " (" + item.effectif + ")" : "") +
+                        "<div><strong>" + item.filiere + "</strong>" +
+                        (item.effectif ? " (" + item.effectif + ")" : "") +
 "
 " + item.matiere + ""
 ).join("");
@@ -2407,14 +2407,15 @@ td.innerHTML = details +
 "" +
 totalEtudiants + "/" + capacite + " pl. (" + taux + "%)";
 if (totalEtudiants > capacite) {
-td.style.backgroundColor = "#fee2e2";
-td.style.color = "#991b1b";
+td.style.setProperty("background-color", "#fecaca", "important");
+td.style.setProperty("color", "#7f1d1d", "important");
+td.style.setProperty("border", "2px solid #dc2626", "important");
 } else if (taux >= 85) {
-td.style.backgroundColor = "#ffedd5";
-td.style.color = "#9a3412";
+td.style.setProperty("background-color", "#fef08a", "important");
+td.style.setProperty("color", "#854d0e", "important");
 } else {
-td.style.backgroundColor = "#e0f2fe";
-td.style.color = "#075985";
+td.style.setProperty("background-color", "#dbeafe", "important");
+td.style.setProperty("color", "#1e40af", "important");
 }
 }
 tr.appendChild(td);
@@ -2440,26 +2441,20 @@ enteteOccupation.innerHTML = `
 
 
 
-
 Libre : local disponible
-
 
 
 Occupé (< 85 %) : remplissage normal
 
-
-
 Forte occupation (≥ 85 %) : proche de la capacité maximale
 
-
-
 Surcharge (> 100 %) : capacité dépassée
-
 
 Type de local :
 Libres uniquement sur le créneau :
 ${salles.length} local/aux affiché(s)
 
+📥 Exporter en Excel
 
 `;
 const sectionSiad = document.getElementById("siad");
@@ -2497,6 +2492,54 @@ compteur.textContent = visibles + " local/aux affiché(s) sur " + salles.length;
 }
 selectType.addEventListener("change", appliquerFiltresLocaux);
 selectCreneauLibre.addEventListener("change", appliquerFiltresLocaux);
+// Export Excel
+const btnExportExcel = document.getElementById("btnExporterOccupationExcel");
+if (btnExportExcel) {
+btnExportExcel.addEventListener("click", function () {
+const nomFichier = Occupation_Locaux_${annee}_${session}
+.replace(/[^a-zA-Z0-9_-]+/g, "_") + ".xls";
+const texteFiltreType = selectType?.selectedOptions?.[0]?.textContent || "Tous";
+const texteFiltreCreneau = selectCreneauLibre?.value
+? "Libres sur : " + (selectCreneauLibre.selectedOptions[0]?.textContent || "")
+: "Tous les créneaux";
+const nbColonnes = 1 + creneauxTries.length;
+const tableClone = table.cloneNode(true);
+tableClone.removeAttribute("style");
+tableClone.setAttribute("border", "1");
+tableClone.style.borderCollapse = "collapse";
+tableClone.style.fontFamily = "Calibri, Arial, sans-serif";
+tableClone.style.fontSize = "11pt";
+tableClone.querySelectorAll("tbody tr").forEach(tr => {
+if (tr.style.display === "none") tr.remove();
+});
+tableClone.querySelectorAll("th, td").forEach(cell => {
+cell.style.position = "static";
+cell.style.border = "1px solid #94a3b8";
+cell.style.padding = "6px 8px";
+cell.style.verticalAlign = "middle";
+});
+const htmlExcel = `
+
+br{mso-data-placement:same-cell;}td,th{border:1px solid #94a3b8;font-family:Calibri,Arial,sans-serif;}
+
+🏢 Détail d'occupation par local — \({libelleSession} (\){annee})
+Filtres appliqués : \({texteFiltreType} | \){texteFiltreCreneau} | ${compteur?.textContent || ""}
+
+${tableClone.outerHTML}
+
+
+`;
+const blob = new Blob(["\ufeff", htmlExcel], { type: "application/vnd.ms-excel;charset=utf-8;" });
+const url = URL.createObjectURL(blob);
+const lien = document.createElement("a");
+lien.href = url;
+lien.download = nomFichier;
+document.body.appendChild(lien);
+lien.click();
+document.body.removeChild(lien);
+URL.revokeObjectURL(url);
+});
+}
 zone.scrollIntoView({ behavior: "smooth", block: "start" });
 } catch (erreur) {
 console.error("Erreur vue occupation par local :", erreur);
