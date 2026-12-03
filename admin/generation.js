@@ -4243,7 +4243,6 @@ document.addEventListener("click", async function (evenement) {
     const table = cellule.closest("table");
     if (!section || !ligne || !table) return;
 
-    // Vérifier qu'on est bien sur le tableau des filières (1ère colonne = FILIÈRE)
     const premiereEntete = table.querySelector("thead th")?.textContent?.trim().toUpperCase() || "";
     if (!premiereEntete.includes("FILI")) return;
 
@@ -4251,14 +4250,15 @@ document.addEventListener("click", async function (evenement) {
     if (!codeFiliere || codeFiliere.toLowerCase().includes("aucun")) return;
 
     const confirme = confirm(
-        `⚠️ Voulez-vous vraiment supprimer la filière "${codeFiliere}" de ce calendrier ?`
+        `⚠️ Voulez-vous vraiment supprimer la filière "${codeFiliere}" de ce calendrier dans Firestore ?`
     );
     if (!confirme) return;
 
-    // Récupérer toutes les valeurs actuellement sélectionnées dans les menus <select> de #calendriers-admin
-    const valeursFiltres = Array.from(section.querySelectorAll("select"))
+    // Récupérer toutes les valeurs des filtres de #calendriers-admin (même composées avec | ou _)
+    const textesFiltres = Array.from(section.querySelectorAll("select"))
         .map(s => String(s.value || "").trim())
-        .filter(Boolean);
+        .filter(Boolean)
+        .join(" ");
 
     cellule.style.opacity = "0.5";
 
@@ -4271,22 +4271,26 @@ document.addEventListener("click", async function (evenement) {
             const filieres = data?.planning?.filieres;
             if (!Array.isArray(filieres)) continue;
 
-            // Vérifier si le document correspond aux filtres sélectionnés dans #calendriers-admin
-            const infosDoc = [
-                String(data.anneeUniversitaire || "").trim(),
-                String(data.semestreCode || "").trim(),
-                String(data.regimeCode || "").trim(),
-                String(data.sessionCode || "").trim(),
-                String(data.niveauCode || "").trim()
-            ];
-
-            const correspondFiltres = valeursFiltres.every(val => infosDoc.includes(val));
-            if (!correspondFiltres) continue;
-
+            // Vérifier si le document contient cette filière
             const contientFiliere = filieres.some(
                 f => String(f.filiereCode || "").trim().toUpperCase() === codeFiliere.toUpperCase()
             );
             if (!contientFiliere) continue;
+
+            // Vérifier que les métadonnées du document (année, session, niveau, régime, semestre)
+            // correspondent bien à ce qui est sélectionné dans les <select> de #calendriers-admin
+            const champsDoc = [
+                data.anneeUniversitaire,
+                data.semestreCode,
+                data.regimeCode,
+                data.sessionCode,
+                data.niveauCode
+            ].map(v => String(v || "").trim()).filter(Boolean);
+
+            const correspond = textesFiltres === "" ||
+                champsDoc.every(val => textesFiltres.includes(val) || docSnap.id.includes(val));
+
+            if (!correspond) continue;
 
             const nouvellesFilieres = filieres.filter(
                 f => String(f.filiereCode || "").trim().toUpperCase() !== codeFiliere.toUpperCase()
@@ -4297,20 +4301,20 @@ document.addEventListener("click", async function (evenement) {
                 modifieLe: serverTimestamp()
             });
             nbMisAJour++;
+            console.log(`✅ Filière "${codeFiliere}" supprimée du document Firestore :`, docSnap.id);
         }
 
         if (nbMisAJour > 0) {
             ligne.remove();
-            alert(`✅ La filière "${codeFiliere}" a été supprimée de ce calendrier.`);
+            alert(`✅ La filière "${codeFiliere}" a été supprimée définitivement (${nbMisAJour} calendrier(s) mis à jour).`);
         } else {
             cellule.style.opacity = "1";
-            alert(`ℹ️ Aucun calendrier correspondant trouvé pour "${codeFiliere}".`);
+            alert(`ℹ️ Aucun calendrier publié/enregistré dans Firestore ne correspond à cette sélection pour "${codeFiliere}".\n(Vérifiez que le calendrier a bien été enregistré dans Firestore.)`);
         }
 
     } catch (erreur) {
         cellule.style.opacity = "1";
         console.error("❌ Erreur suppression filière :", erreur);
-        alert("❌ Erreur lors de la suppression : " + erreur.message);
+        alert("❌ Erreur Firestore : " + erreur.message);
     }
 });
-
