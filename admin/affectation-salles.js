@@ -2467,9 +2467,6 @@ wrapper.appendChild(table);
             </div>
         `;
 
-
-        `;
-
         zone.innerHTML = "";
         zone.appendChild(enteteOccupation);
         zone.appendChild(wrapper);
