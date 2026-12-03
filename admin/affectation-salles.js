@@ -2428,7 +2428,8 @@ wrapper.style.cssText = "display:block !important; width:100% !important; overfl
 wrapper.appendChild(table);
 const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.[0]?.textContent?.trim() || session;
 const optionsCreneaux = creneauxTries.map(cr =>
-<option value="${cr.cle}">${formaterDateCourteFR(cr.dateISO)} — C${cr.ordre} (${cr.horaire})</option>
+const optionsCreneaux = creneauxTries.map(cr =>
+    '<option value="' + cr.cle + '">' + formaterDateCourteFR(cr.dateISO) + ' — C' + cr.ordre + ' (' + cr.horaire + ')</option>'
 ).join("");
 const enteteOccupation = document.createElement("div");
 enteteOccupation.style.cssText = "margin-bottom: 12px; padding: 14px; background: #ffffff; border: 1px solid #d5dfea; border-radius: 8px;";
