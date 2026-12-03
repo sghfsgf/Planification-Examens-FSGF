@@ -2394,4 +2394,18 @@ document.addEventListener("click", async function (evenement) {
 
         table.appendChild(tbody);
         const wrapper = document.createElement("div");
+        wrapper.className = "siad-table-wrapper";
+        wrapper.appendChild(table);
+
+        zone.innerHTML = "";
+        zone.appendChild(wrapper);
+        zone.dataset.affiche = "oui";
+
+    } catch (erreur) {
+        console.error("Erreur vue occupation par local :", erreur);
+        zone.innerHTML = "<p style='color:red;'>❌ Erreur : " + erreur.message + "</p>";
+    } finally {
+        bouton.disabled = false;
+    }
+});
 
