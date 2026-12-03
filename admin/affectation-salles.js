@@ -2405,8 +2405,11 @@ table.appendChild(tbody);
 const wrapper = document.createElement("div");
 wrapper.className = "siad-table-wrapper";
 wrapper.appendChild(table);
-zone.innerHTML = "";
-zone.appendChild(wrapper);
+zone.style.display = "block";
+        zone.style.minHeight = "400px";
+        zone.innerHTML = "";
+        zone.appendChild(wrapper);
+        zone.scrollIntoView({ behavior: "smooth", block: "start" });
 zone.dataset.affiche = "oui";
 bouton.textContent = "🙈 Masquer l'occupation par local";
 } catch (erreur) {
