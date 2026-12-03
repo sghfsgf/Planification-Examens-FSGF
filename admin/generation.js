@@ -4214,6 +4214,7 @@ document.addEventListener("click", async function (evenement) {
 
 /* =====================================================
    SUPPRESSION DIRECTE D'UNE FILIÈRE AU CLIC (ADMIN / CALENDRIERS)
+   Synchronise : localStorage (calendriersLocaux) + Firestore + Affichage
 ===================================================== */
 
 const styleSuppressionFiliereAdmin = document.createElement("style");
@@ -4250,71 +4251,93 @@ document.addEventListener("click", async function (evenement) {
     if (!codeFiliere || codeFiliere.toLowerCase().includes("aucun")) return;
 
     const confirme = confirm(
-        `⚠️ Voulez-vous vraiment supprimer la filière "${codeFiliere}" de ce calendrier dans Firestore ?`
+        `⚠️ Voulez-vous vraiment supprimer définitivement la filière "${codeFiliere}" de ce calendrier ?`
     );
     if (!confirme) return;
 
-    // Récupérer toutes les valeurs des filtres de #calendriers-admin (même composées avec | ou _)
-    const textesFiltres = Array.from(section.querySelectorAll("select"))
-        .map(s => String(s.value || "").trim())
-        .filter(Boolean)
-        .join(" ");
+    // Récupérer les filtres actifs dans #calendriers-admin
+    const niveauCode = document.getElementById("niveauCalendrierAdmin")?.value?.trim() || "";
+    const semestreCode = document.getElementById("semestreCalendrierAdmin")?.value?.trim() || "";
+    const regimeCode = document.getElementById("regimeCalendrierAdmin")?.value?.trim() || "";
+    const sessionCode = document.getElementById("sessionCalendrierAdmin")?.value?.trim() || "";
+
+    function correspondSelection(docData, docId) {
+        const filieres = docData?.planning?.filieres;
+        if (!Array.isArray(filieres)) return false;
+
+        const contientFiliere = filieres.some(
+            f => String(f.filiereCode || "").trim().toUpperCase() === codeFiliere.toUpperCase()
+        );
+        if (!contientFiliere) return false;
+
+        if (niveauCode && String(docData.niveauCode || "").trim() !== niveauCode) return false;
+        if (semestreCode && String(docData.semestreCode || "").trim() !== semestreCode) return false;
+        if (regimeCode && String(docData.regimeCode || "").trim() !== regimeCode) return false;
+        if (sessionCode && String(docData.sessionCode || "").trim() !== sessionCode) return false;
+
+        return true;
+    }
 
     cellule.style.opacity = "0.5";
 
     try {
-        const snap = await getDocs(collection(db, "calendriers"));
-        let nbMisAJour = 0;
+        let modifieLocal = false;
+        let modifieFirestore = 0;
 
+        // 1. Mise à jour de calendriersLocaux (localStorage) pour que Enregistrer/Publier garde la suppression
+        Object.keys(calendriersLocaux).forEach(idCal => {
+            const cal = calendriersLocaux[idCal];
+            if (correspondSelection(cal, idCal)) {
+                cal.planning.filieres = cal.planning.filieres.filter(
+                    f => String(f.filiereCode || "").trim().toUpperCase() !== codeFiliere.toUpperCase()
+                );
+                cal.modifieLe = new Date().toISOString();
+                dernierCalendrierEnregistre = idCal;
+                modifieLocal = true;
+                console.log(`✓ Filière "${codeFiliere}" retirée du stockage local :`, idCal);
+            }
+        });
+
+        if (modifieLocal) {
+            sauvegarderCalendriersLocaux();
+        }
+
+        // 2. Mise à jour directe dans Firestore (pour les calendriers déjà publiés)
+        const snap = await getDocs(collection(db, "calendriers"));
         for (const docSnap of snap.docs) {
             const data = docSnap.data();
-            const filieres = data?.planning?.filieres;
-            if (!Array.isArray(filieres)) continue;
+            if (!correspondSelection(data, docSnap.id)) continue;
 
-            // Vérifier si le document contient cette filière
-            const contientFiliere = filieres.some(
-                f => String(f.filiereCode || "").trim().toUpperCase() === codeFiliere.toUpperCase()
-            );
-            if (!contientFiliere) continue;
-
-            // Vérifier que les métadonnées du document (année, session, niveau, régime, semestre)
-            // correspondent bien à ce qui est sélectionné dans les <select> de #calendriers-admin
-            const champsDoc = [
-                data.anneeUniversitaire,
-                data.semestreCode,
-                data.regimeCode,
-                data.sessionCode,
-                data.niveauCode
-            ].map(v => String(v || "").trim()).filter(Boolean);
-
-            const correspond = textesFiltres === "" ||
-                champsDoc.every(val => textesFiltres.includes(val) || docSnap.id.includes(val));
-
-            if (!correspond) continue;
-
-            const nouvellesFilieres = filieres.filter(
+            const nouvellesFilieres = data.planning.filieres.filter(
                 f => String(f.filiereCode || "").trim().toUpperCase() !== codeFiliere.toUpperCase()
             );
 
             await updateDoc(docSnap.ref, {
                 "planning.filieres": nouvellesFilieres,
-                modifieLe: serverTimestamp()
+                modifieLe: new Date().toISOString()
             });
-            nbMisAJour++;
-            console.log(`✅ Filière "${codeFiliere}" supprimée du document Firestore :`, docSnap.id);
+            modifieFirestore++;
+            console.log(`✓ Filière "${codeFiliere}" supprimée dans Firestore :`, docSnap.id);
         }
 
-        if (nbMisAJour > 0) {
+        if (modifieLocal || modifieFirestore > 0) {
             ligne.remove();
-            alert(`✅ La filière "${codeFiliere}" a été supprimée définitivement (${nbMisAJour} calendrier(s) mis à jour).`);
+
+            // Réactiver le bouton Publier si le brouillon local a été modifié
+            const boutonPublier = document.getElementById("btnPublierCalendrierAdmin");
+            if (boutonPublier && modifieLocal) {
+                boutonPublier.disabled = false;
+            }
+
+            alert(`✅ La filière "${codeFiliere}" a été supprimée définitivement (Local : ${modifieLocal ? "Oui" : "Non"} | Firestore : ${modifieFirestore} doc(s)).`);
         } else {
             cellule.style.opacity = "1";
-            alert(`ℹ️ Aucun calendrier publié/enregistré dans Firestore ne correspond à cette sélection pour "${codeFiliere}".\n(Vérifiez que le calendrier a bien été enregistré dans Firestore.)`);
+            alert(`ℹ️ Aucun calendrier trouvé pour "${codeFiliere}" avec les filtres (${niveauCode} / ${semestreCode} / ${regimeCode} / ${sessionCode}).`);
         }
 
     } catch (erreur) {
         cellule.style.opacity = "1";
         console.error("❌ Erreur suppression filière :", erreur);
-        alert("❌ Erreur Firestore : " + erreur.message);
+        alert("❌ Erreur lors de la suppression : " + erreur.message);
     }
 });
