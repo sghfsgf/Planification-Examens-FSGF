@@ -50,7 +50,8 @@ import {
     setDoc,
     updateDoc,
     serverTimestamp,
-    runTransaction
+    runTransaction,
+    writeBatch
 } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
 
 // =====================================================
@@ -4160,5 +4161,55 @@ console.log(
     }
 );
 
+/* =====================================================
+   VIDER LA COLLECTION FIRESTORE "calendriers"
+===================================================== */
+
+document.addEventListener("click", async function (evenement) {
+    const bouton = evenement.target.closest("#btnViderCollectionCalendriers");
+    if (!bouton) return;
+
+    const confirmation1 = confirm(
+        "⚠️ ATTENTION : Vous allez supprimer définitivement TOUS les documents de la collection 'calendriers' dans Firestore.\n\nVoulez-vous continuer ?"
+    );
+    if (!confirmation1) return;
+
+    const motCle = prompt("Pour confirmer la suppression totale, tapez exactement : SUPPRIMER");
+    if (motCle !== "SUPPRIMER") {
+        alert("Opération annulée.");
+        return;
+    }
+
+    const texteOriginal = bouton.textContent;
+    bouton.disabled = true;
+    bouton.textContent = "⏳ Suppression en cours...";
+
+    try {
+        const snap = await getDocs(collection(db, "calendriers"));
+
+        if (snap.empty) {
+            alert("ℹ️ La collection 'calendriers' est déjà vide.");
+            return;
+        }
+
+        const docs = snap.docs;
+        for (let i = 0; i < docs.length; i += 450) {
+            const batch = writeBatch(db);
+            docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+            await batch.commit();
+        }
+
+        console.log(`✅ ${docs.length} document(s) supprimé(s) de la collection 'calendriers'.`);
+        alert(`✅ Collection 'calendriers' vidée avec succès (${docs.length} document(s) supprimé(s)).`);
+        location.reload();
+
+    } catch (erreur) {
+        console.error("❌ Erreur lors de la suppression des calendriers :", erreur);
+        alert("❌ Erreur lors de la suppression : " + erreur.message);
+    } finally {
+        bouton.disabled = false;
+        bouton.textContent = texteOriginal;
+    }
+});
 
 
