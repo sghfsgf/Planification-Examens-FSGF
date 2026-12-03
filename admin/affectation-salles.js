@@ -2399,7 +2399,7 @@ document.addEventListener("click", async function (evenement) {
                     const details = liste.map(item =>
                         "<div><strong>" + item.filiere + "</strong>" +
                         (item.effectif ? " (" + item.effectif + ")" : "") +
-" + item.matiere + ""
+" + item.matiere + "
 ).join("");
 td.innerHTML = details +
 "" +
