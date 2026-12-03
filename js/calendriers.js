@@ -447,60 +447,60 @@ return;
 const nbCreneauxTotal = datesGroupes.reduce((acc, g) => acc + g.creneaux.length, 0);
 const totalColonnes = 2 + nbCreneauxTotal;
 const colCartoucheDebut = Math.max(2, totalColonnes - 5); // Colonne J (index 9) sur 14 colonnes
-// 4. Construction de la matrice complète (lignes 0 à 14 + filières)
-const totalLignes = 14 + lignesFilieres.length;
-const matrice = Array.from({ length: totalLignes }, () => Array(totalColonnes).fill(""));
-// En-tête officiel gauche
-matrice[0][0] = "RÉPUBLIQUE TUNISIENNE\nMinistère de l'Enseignement Supérieur et de la Recherche Scientifique";
-matrice[2][0] = "Université de Gafsa — Faculté des Sciences de Gafsa";
-matrice[4][0] = "ENREGISTREMENT — CALENDRIER DES EXAMENS";
-// Cartouche officiel droite (SSE-ENR-01)
-matrice[0][colCartoucheDebut] = "Code: SSE-ENR-01";
-matrice[2][colCartoucheDebut] = "Version : A";
-matrice[4][colCartoucheDebut] = "Date : 01/09/2024";
-// Titre officiel (Ligne index 9 = ligne 10 Excel)
-matrice[9][0] = ("CALENDRIER " + niveau + " — " + sessionLibelle + " " + regime + " — " + anneeUniv).toUpperCase();
-// En-têtes tableau (Lignes index 12 et 13 = lignes 13 et 14 Excel)
-matrice[12][0] = "FILIÈRE";
-matrice[12][1] = "AMPHIS";
-const fusions = [
-// Fusions en-tête officiel gauche
-{ s: { r: 0, c: 0 }, e: { r: 1, c: colCartoucheDebut - 1 } },
-{ s: { r: 2, c: 0 }, e: { r: 3, c: colCartoucheDebut - 1 } },
-{ s: { r: 4, c: 0 }, e: { r: 5, c: colCartoucheDebut - 1 } },
-// Fusions cartouche droite
-{ s: { r: 0, c: colCartoucheDebut }, e: { r: 0, c: totalColonnes - 1 } },
-{ s: { r: 2, c: colCartoucheDebut }, e: { r: 2, c: totalColonnes - 1 } },
-{ s: { r: 4, c: colCartoucheDebut }, e: { r: 4, c: totalColonnes - 1 } },
-// Fusion titre calendrier
-{ s: { r: 9, c: 0 }, e: { r: 9, c: totalColonnes - 1 } },
-// Fusions verticales FILIÈRE et AMPHIS
-{ s: { r: 12, c: 0 }, e: { r: 13, c: 0 } },
-{ s: { r: 12, c: 1 }, e: { r: 13, c: 1 } }
-];
-let cIdx = 2;
-datesGroupes.forEach(groupe => {
-const nb = groupe.creneaux.length;
-matrice[12][cIdx] = groupe.libelle;
-if (nb > 1) {
-fusions.push({ s: { r: 12, c: cIdx }, e: { r: 12, c: cIdx + nb - 1 } });
-}
-groupe.creneaux.forEach((horaire, idx) => {
-matrice[13][cIdx + idx] = horaire;
-});
-cIdx += nb;
-});
-// Données des filières (à partir de index 14 = ligne 15 Excel)
-lignesFilieres.forEach((ligne, idx) => {
-const r = 14 + idx;
-matrice[r][0] = ligne.filiere;
-matrice[r][1] = ligne.amphis;
-for (let i = 0; i < nbCreneauxTotal; i++) {
-matrice[r][2 + i] = ligne.cellules[i] || "";
-}
-});
-const feuille = XLSX.utils.aoa_to_sheet(matrice);
-feuille["!merges"] = fusions;
+            // 4. Construction de la matrice complète (lignes 0 à 14 + filières)
+            const totalLignes = 14 + lignesFilieres.length;
+            const matrice = Array.from({ length: totalLignes }, () => Array(totalColonnes).fill(""));
+
+            // Cartouche officiel droite uniquement (SSE-ENR-01), gauche libre pour logo/en-tête
+            matrice[0][colCartoucheDebut] = "Code: SSE-ENR-01";
+            matrice[2][colCartoucheDebut] = "Version : A";
+            matrice[4][colCartoucheDebut] = "Date : 01/09/2024";
+
+            // Titre officiel sans répétition du régime (Ligne 10 Excel)
+            matrice[9][0] = ("CALENDRIER " + niveau + " — " + sessionLibelle + " — " + anneeUniv).toUpperCase();
+
+            // En-têtes tableau (Lignes 13 et 14 Excel)
+            matrice[12][0] = "FILIÈRE";
+            matrice[12][1] = "AMPHIS";
+
+            const fusions = [
+                // Fusions cartouche droite
+                { s: { r: 0, c: colCartoucheDebut }, e: { r: 0, c: totalColonnes - 1 } },
+                { s: { r: 2, c: colCartoucheDebut }, e: { r: 2, c: totalColonnes - 1 } },
+                { s: { r: 4, c: colCartoucheDebut }, e: { r: 4, c: totalColonnes - 1 } },
+                // Fusion titre calendrier
+                { s: { r: 9, c: 0 }, e: { r: 9, c: totalColonnes - 1 } },
+                // Fusions verticales FILIÈRE et AMPHIS
+                { s: { r: 12, c: 0 }, e: { r: 13, c: 0 } },
+                { s: { r: 12, c: 1 }, e: { r: 13, c: 1 } }
+            ];
+
+            let cIdx = 2;
+            datesGroupes.forEach(groupe => {
+                const nb = groupe.creneaux.length;
+                matrice[12][cIdx] = groupe.libelle;
+                if (nb > 1) {
+                    fusions.push({ s: { r: 12, c: cIdx }, e: { r: 12, c: cIdx + nb - 1 } });
+                }
+                groupe.creneaux.forEach((horaire, idx) => {
+                    matrice[13][cIdx + idx] = horaire;
+                });
+                cIdx += nb;
+            });
+
+            // Données des filières en MAJUSCULES (à partir de la ligne 15 Excel)
+            lignesFilieres.forEach((ligne, idx) => {
+                const r = 14 + idx;
+                matrice[r][0] = ligne.filiere.toUpperCase();
+                matrice[r][1] = ligne.amphis.toUpperCase();
+                for (let i = 0; i < nbCreneauxTotal; i++) {
+                    matrice[r][2 + i] = (ligne.cellules[i] || "").toUpperCase();
+                }
+            });
+
+            const feuille = XLSX.utils.aoa_to_sheet(matrice);
+            feuille["!merges"] = fusions;
+
 // 5. Application des styles (bordures, polices, alignements)
 const bordureNoire = {
 top: { style: "thin", color: { rgb: "000000" } },
