@@ -501,94 +501,133 @@ const colCartoucheDebut = Math.max(2, totalColonnes - 5); // Colonne J (index 9)
             const feuille = XLSX.utils.aoa_to_sheet(matrice);
             feuille["!merges"] = fusions;
 
-// 5. Application des styles (bordures, polices, alignements)
-const bordureNoire = {
-top: { style: "thin", color: { rgb: "000000" } },
-bottom: { style: "thin", color: { rgb: "000000" } },
-left: { style: "thin", color: { rgb: "000000" } },
-right: { style: "thin", color: { rgb: "000000" } }
-};
-// Encadrement zone en-tête (r = 0..5)
-for (let r = 0; r <= 5; r++) {
-for (let c = 0; c < totalColonnes; c++) {
-const ref = XLSX.utils.encode_cell({ r, c });
-if (!feuille[ref]) feuille[ref] = { t: "s", v: "" };
-feuille[ref].s = {
-font: { name: "Calibri", sz: 10, bold: true },
-alignment: {
-horizontal: c >= colCartoucheDebut ? "left" : "center",
-vertical: "middle",
-wrapText: true
-},
-border: {
-top: r === 0 ? { style: "thin", color: { rgb: "000000" } } : undefined,
-bottom: r === 5 ? { style: "thin", color: { rgb: "000000" } } : undefined,
-left: (c === 0 || c === colCartoucheDebut) ? { style: "thin", color: { rgb: "000000" } } : undefined,
-right: c === totalColonnes - 1 ? { style: "thin", color: { rgb: "000000" } } : undefined
-}
-};
-}
-}
-// Style du titre (r = 9)
-for (let c = 0; c < totalColonnes; c++) {
-const ref = XLSX.utils.encode_cell({ r: 9, c });
-if (!feuille[ref]) feuille[ref] = { t: "s", v: "" };
-feuille[ref].s = {
-font: { name: "Calibri", sz: 14, bold: true },
-alignment: { horizontal: "center", vertical: "middle" }
-};
-}
-// Style du tableau principal (r = 12 jusqu'à la fin)
-for (let r = 12; r < totalLignes; r++) {
-for (let c = 0; c < totalColonnes; c++) {
-const ref = XLSX.utils.encode_cell({ r, c });
-if (!feuille[ref]) feuille[ref] = { t: "s", v: "" };
-const estEntete = r <= 13;
-const estColFixe = c <= 1;
-feuille[ref].s = {
-font: {
-name: "Calibri",
-sz: estEntete ? 10 : (estColFixe ? 10 : 9),
-bold: estEntete || estColFixe
-},
-alignment: {
-horizontal: (!estEntete && c === 0) ? "left" : "center",
-vertical: "middle",
-wrapText: true
-},
-fill: estEntete ? { fgColor: { rgb: "F2F2F2" } } : undefined,
-border: bordureNoire
-};
-}
-}
-// Largeurs de colonnes et hauteurs de lignes
-feuille["!cols"] = [
-{ wch: 16 },
-{ wch: 18 },
-...Array.from({ length: nbCreneauxTotal }, () => ({ wch: 18 }))
-];
-feuille["!rows"] = [];
-feuille["!rows"][9] = { hpt: 28 };
-feuille["!rows"][12] = { hpt: 24 };
-feuille["!rows"][13] = { hpt: 22 };
-for (let r = 14; r < totalLignes; r++) {
-feuille["!rows"][r] = { hpt: 32 };
-}
-feuille["!pageSetup"] = {
-paperSize: 9,
-orientation: "landscape",
-fitToWidth: 1,
-fitToHeight: 1
-};
-feuille["!fitToPage"] = true;
-const workbook = XLSX.utils.book_new();
-XLSX.utils.book_append_sheet(workbook, feuille, "CALENDRIER " + niveau);
-const nomFichier = ("Calendrier_" + niveau + "" + semestre + "" + regime + "" + sessionCode + "" + anneeUniv + ".xlsx")
-.replace(/[^a-zA-Z0-9.-]+/g, "");
-XLSX.writeFile(workbook, nomFichier);
-console.log("✓ Calendrier officiel exporté en Excel :", nomFichier);
-});
-}
+            // 5. Application des styles personnalisés (Polices, Couleurs RGB, Bordures grasses)
+            const traitFin = { style: "thin", color: { rgb: "000000" } };
+            const traitGras = { style: "medium", color: { rgb: "000000" } };
+
+            // Repérer les colonnes qui marquent la fin d'une journée (pour la bordure grasse entre dates)
+            const colsFinJournee = new Set([1]);
+            let curseurCol = 1;
+            datesGroupes.forEach(groupe => {
+                curseurCol += groupe.creneaux.length;
+                colsFinJournee.add(curseurCol);
+            });
+
+            // Zone en-tête officiel SSE-ENR-01 (r = 0..5)
+            for (let r = 0; r <= 5; r++) {
+                for (let c = 0; c < totalColonnes; c++) {
+                    const ref = XLSX.utils.encode_cell({ r, c });
+                    if (!feuille[ref]) feuille[ref] = { t: "s", v: "" };
+                    feuille[ref].s = {
+                        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "000000" } },
+                        alignment: {
+                            horizontal: c >= colCartoucheDebut ? "left" : "center",
+                            vertical: "middle",
+                            wrapText: true
+                        },
+                        border: {
+                            top: r === 0 ? traitFin : undefined,
+                            bottom: r === 5 ? traitFin : undefined,
+                            left: (c === 0 || c === colCartoucheDebut) ? traitFin : undefined,
+                            right: c === totalColonnes - 1 ? traitFin : undefined
+                        }
+                    };
+                }
+            }
+
+            // Style du Titre principal (r = 9) : Times New Roman 16 + Gras
+            for (let c = 0; c < totalColonnes; c++) {
+                const ref = XLSX.utils.encode_cell({ r: 9, c });
+                if (!feuille[ref]) feuille[ref] = { t: "s", v: "" };
+                feuille[ref].s = {
+                    font: { name: "Times New Roman", sz: 16, bold: true, color: { rgb: "000000" } },
+                    alignment: { horizontal: "center", vertical: "middle" }
+                };
+            }
+
+            // Style du tableau principal (r = 12 jusqu'à la fin)
+            for (let r = 12; r < totalLignes; r++) {
+                for (let c = 0; c < totalColonnes; c++) {
+                    const ref = XLSX.utils.encode_cell({ r, c });
+                    if (!feuille[ref]) feuille[ref] = { t: "s", v: "" };
+
+                    const valeur = String(feuille[ref].v || "").trim();
+                    const estEntete = r <= 13;
+                    const estColFiliereOuAmphi = c <= 1;
+                    const estEnteteDateOuCreneau = estEntete && c >= 2;
+                    const estMatierePleine = !estEntete && c >= 2 && valeur !== "";
+
+                    let police = { name: "Calibri Light", sz: 12, bold: true, color: { rgb: "000000" } };
+                    if (estColFiliereOuAmphi) {
+                        police = { name: "Algerian", sz: 12, bold: true, color: { rgb: "000000" } };
+                    } else if (estEnteteDateOuCreneau) {
+                        police = { name: "Arial", sz: 9, bold: true, color: { rgb: "000000" } };
+                    }
+
+                    let couleurFond = "FFFFFF";
+                    if (estColFiliereOuAmphi || estEnteteDateOuCreneau) {
+                        couleurFond = "FCE4D6"; // RGB(252, 228, 214)
+                    } else if (estMatierePleine) {
+                        couleurFond = "99CCFF"; // RGB(153, 204, 255)
+                    }
+
+                    const bordures = {
+                        top: (r === 12 || r === 14) ? traitGras : traitFin,
+                        bottom: r === totalLignes - 1 ? traitGras : traitFin,
+                        left: c === 0 ? traitGras : (colsFinJournee.has(c - 1) ? traitGras : traitFin),
+                        right: (c === totalColonnes - 1 || colsFinJournee.has(c)) ? traitGras : traitFin
+                    };
+
+                    feuille[ref].s = {
+                        font: police,
+                        alignment: {
+                            horizontal: (!estEntete && c === 0) ? "left" : "center",
+                            vertical: "middle",
+                            wrapText: true
+                        },
+                        fill: {
+                            patternType: "solid",
+                            fgColor: { rgb: couleurFond }
+                        },
+                        border: bordures
+                    };
+                }
+            }
+
+            // Largeurs de colonnes et hauteurs de lignes
+            feuille["!cols"] = [
+                { wch: 18 },
+                { wch: 22 },
+                ...Array.from({ length: nbCreneauxTotal }, () => ({ wch: 20 }))
+            ];
+
+            feuille["!rows"] = [];
+            feuille["!rows"][9] = { hpt: 32 };
+            feuille["!rows"][12] = { hpt: 26 };
+            feuille["!rows"][13] = { hpt: 24 };
+            for (let r = 14; r < totalLignes; r++) {
+                feuille["!rows"][r] = { hpt: 38 };
+            }
+
+            feuille["!pageSetup"] = {
+                paperSize: 9,
+                orientation: "landscape",
+                fitToWidth: 1,
+                fitToHeight: 1
+            };
+            feuille["!fitToPage"] = true;
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, feuille, "CALENDRIER " + niveau);
+
+            const nomFichier = ("Calendrier_" + niveau + "_" + semestre + "_" + regime + "_" + sessionCode + "_" + anneeUniv + ".xlsx")
+                .replace(/[^a-zA-Z0-9._-]+/g, "_");
+
+            XLSX.writeFile(workbook, nomFichier);
+            console.log("✓ Calendrier officiel exporté en Excel :", nomFichier);
+        });
+    }
+
 // =====================================================
 // IMPRESSION / PDF DU CALENDRIER
 // =====================================================
