@@ -2405,13 +2405,18 @@ table.appendChild(tbody);
 const wrapper = document.createElement("div");
 wrapper.className = "siad-table-wrapper";
 wrapper.appendChild(table);
-zone.style.display = "block";
-        zone.style.minHeight = "400px";
+        const sectionSiad = document.getElementById("siad");
+        if (sectionSiad) {
+            sectionSiad.style.display = "block";
+        }
+        zone.style.cssText = "display:block !important; width:100% !important; min-height:300px !important; margin-top:15px; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
+        wrapper.style.cssText = "display:block !important; width:100% !important; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
+
         zone.innerHTML = "";
         zone.appendChild(wrapper);
+        zone.dataset.affiche = "oui";
+        bouton.textContent = "🙈 Masquer l'occupation par local";
         zone.scrollIntoView({ behavior: "smooth", block: "start" });
-zone.dataset.affiche = "oui";
-bouton.textContent = "🙈 Masquer l'occupation par local";
 } catch (erreur) {
 console.error("Erreur vue occupation par local :", erreur);
 zone.innerHTML = "❌ Erreur : " + erreur.message + "";
