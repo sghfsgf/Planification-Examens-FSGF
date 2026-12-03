@@ -2424,24 +2424,49 @@ wrapper.appendChild(table);
             <h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">
                 🏢 Détail d'occupation par local — ${libelleSession} (${annee})
             </h3>
-                       <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
+            <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
-                    <span style="width: 14px; height: 14px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 3px; display: inline-block;"></span>
+                    <span style="width: 15px; height: 15px; background: #dcfce7; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span>
                     <strong>Libre</strong> : local disponible
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
-                    <span style="width: 14px; height: 14px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 3px; display: inline-block;"></span>
+                    <span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span>
                     <strong>Occupé (&lt; 85 %)</strong> : remplissage normal
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
-                    <span style="width: 14px; height: 14px; background: #ffedd5; border: 1px solid #fdba74; border-radius: 3px; display: inline-block;"></span>
+                    <span style="width: 15px; height: 15px; background: #fef08a; border: 1px solid #eab308; border-radius: 3px; display: inline-block;"></span>
                     <strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
-                    <span style="width: 14px; height: 14px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 3px; display: inline-block;"></span>
+                    <span style="width: 15px; height: 15px; background: #fecaca; border: 2px solid #dc2626; border-radius: 3px; display: inline-block;"></span>
                     <strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée
                 </span>
             </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px;">
+                <label style="font-weight: 600; color: #1e293b;">
+                    Type de local :
+                    <select id="filtreTypeLocalOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">
+                        <option value="tous">Tous (${salles.length})</option>
+                        <option value="amphi">Amphis uniquement (${salles.filter(s => s.categorie === "amphi").length})</option>
+                        <option value="salle">Salles uniquement (${salles.filter(s => s.categorie === "salle").length})</option>
+                    </select>
+                </label>
+                <label style="font-weight: 600; color: #1e293b;">
+                    Libres uniquement sur le créneau :
+                    <select id="filtreCreneauLibreOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">
+                        <option value="">— Afficher tous les locaux —</option>
+                        ${optionsCreneaux}
+                    </select>
+                </label>
+                <span id="compteurLocauxFiltres" style="margin-left: auto; font-weight: 600; color: #163A5F;">
+                    ${salles.length} local/aux affiché(s)
+                </span>
+                <button id="btnExporterOccupationExcel" type="button" style="padding: 7px 12px; background: #16805D; color: #ffffff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                    📥 Exporter en Excel
+                </button>
+            </div>
+        `;
+
 
         `;
 
