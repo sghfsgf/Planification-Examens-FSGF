@@ -1406,12 +1406,12 @@ function verifierOuvertureSIAD() {
     siadEtaitVisible = visible;
 }
 
-const observateurSIAD = new MutationObserver(
-    verifierOuvertureSIAD
-);
+const sectionSiadObs = document.getElementById("siad");
+if (sectionSiadObs) {
+    const observateurSIAD = new MutationObserver(verifierOuvertureSIAD);
+    observateurSIAD.observe(sectionSiadObs, {
+        attributes: true,
+        attributeFilter: ["style", "class", "hidden"]
+    });
+}
 
-observateurSIAD.observe(document.body, {
-    attributes: true,
-    childList: true,
-    subtree: true
-});
