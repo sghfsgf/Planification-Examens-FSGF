@@ -2424,7 +2424,7 @@ wrapper.appendChild(table);
             <h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">
                 🏢 Détail d'occupation par local — ${libelleSession} (${annee})
             </h3>
-            <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155;">
+                       <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 14px; height: 14px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 3px; display: inline-block;"></span>
                     <strong>Libre</strong> : local disponible
@@ -2442,6 +2442,7 @@ wrapper.appendChild(table);
                     <strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée
                 </span>
             </div>
+
         `;
 
         zone.innerHTML = "";
