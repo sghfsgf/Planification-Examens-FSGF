@@ -2473,6 +2473,164 @@ wrapper.appendChild(table);
         zone.innerHTML = "";
         zone.appendChild(enteteOccupation);
         zone.appendChild(wrapper);
+        // 1. Filtrage rapide (Type de local + Créneau libre)
+        const selectType = document.getElementById("filtreTypeLocalOccupation");
+        const selectCreneauLibre = document.getElementById("filtreCreneauLibreOccupation");
+        const compteur = document.getElementById("compteurLocauxFiltres");
+
+        function appliquerFiltresLocaux() {
+            const typeChoisi = selectType ? selectType.value : "tous";
+            const creneauChoisi = selectCreneauLibre ? selectCreneauLibre.value : "";
+            let visibles = 0;
+
+            tbody.querySelectorAll("tr").forEach(tr => {
+                const okType = (typeChoisi === "tous") || (tr.dataset.categorie === typeChoisi);
+                const listeLibres = tr.dataset.libres ? tr.dataset.libres.split(",") : [];
+                const okLibre = (!creneauChoisi) || listeLibres.includes(creneauChoisi);
+
+                if (okType && okLibre) {
+                    tr.style.display = "";
+                    visibles++;
+                } else {
+                    tr.style.display = "none";
+                }
+            });
+
+            if (compteur) {
+                compteur.textContent = visibles + " local/aux affiché(s) sur " + salles.length;
+            }
+        }
+
+        if (selectType) selectType.addEventListener("change", appliquerFiltresLocaux);
+        if (selectCreneauLibre) selectCreneauLibre.addEventListener("change", appliquerFiltresLocaux);
+
+        // 2. Export Excel intégral : Titre + Légende colorée + Tableau complet avec couleurs
+        const btnExportExcel = document.getElementById("btnExporterOccupationExcel");
+        if (btnExportExcel) {
+            btnExportExcel.addEventListener("click", function () {
+                const nomFichier = `Occupation_Locaux_${annee}_${session}`
+                    .replace(/[^a-zA-Z0-9_-]+/g, "_") + ".xls";
+
+                const texteFiltreType = selectType?.selectedOptions?.[0]?.textContent || "Tous";
+                const texteFiltreCreneau = selectCreneauLibre?.value
+                    ? "Libres sur : " + (selectCreneauLibre.selectedOptions[0]?.textContent || "")
+                    : "Tous les créneaux";
+
+                const nbColonnes = 1 + creneauxTries.length;
+
+                const tableClone = table.cloneNode(true);
+                tableClone.removeAttribute("style");
+                tableClone.setAttribute("border", "1");
+                tableClone.style.borderCollapse = "collapse";
+                tableClone.style.fontFamily = "Calibri, Arial, sans-serif";
+                tableClone.style.fontSize = "11pt";
+
+                tableClone.querySelectorAll("tbody tr").forEach(tr => {
+                    if (tr.style.display === "none") tr.remove();
+                });
+
+                tableClone.querySelectorAll("th, td").forEach(cell => {
+                    cell.style.position = "static";
+                    cell.style.border = "1px solid #94a3b8";
+                    cell.style.padding = "6px 8px";
+                    cell.style.verticalAlign = "middle";
+                });
+
+                tableClone.querySelectorAll("thead th").forEach((th, index) => {
+                    if (index === 0) {
+                        th.style.backgroundColor = "#163A5F";
+                        th.style.color = "#ffffff";
+                    } else {
+                        th.style.backgroundColor = "#DCEAF7";
+                        th.style.color = "#163A5F";
+                    }
+                    th.style.fontWeight = "bold";
+                    th.style.textAlign = "center";
+                });
+
+                tableClone.querySelectorAll("tbody th").forEach(th => {
+                    th.style.backgroundColor = "#F0F5FA";
+                    th.style.color = "#1e293b";
+                    th.style.textAlign = "left";
+                    th.style.fontWeight = "bold";
+                });
+
+                const htmlExcel = `
+                    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                          xmlns:x="urn:schemas-microsoft-com:office:excel"
+                          xmlns="http://w3.org">
+                    <head>
+                        <meta charset="UTF-8">
+                        <!--[if gte mso 9]>
+                        <xml>
+                            <x:ExcelWorkbook>
+                                <x:ExcelWorksheets>
+                                    <x:ExcelWorksheet>
+                                        <x:Name>Occupation Locaux</x:Name>
+                                        <x:WorksheetOptions>
+                                            <x:DisplayGridlines/>
+                                            <x:PageSetup>
+                                                <x:Layout x:Orientation="Landscape"/>
+                                            </x:PageSetup>
+                                        </x:WorksheetOptions>
+                                    </x:ExcelWorksheet>
+                                </x:ExcelWorksheets>
+                            </x:ExcelWorkbook>
+                        </xml>
+                        <![endif]-->
+                        <style>
+                            br { mso-data-placement: same-cell; }
+                            td, th { border: 1px solid #94a3b8; font-family: Calibri, Arial, sans-serif; }
+                        </style>
+                    </head>
+                    <body>
+                        <table border="1" style="border-collapse: collapse; font-family: Calibri, Arial, sans-serif; margin-bottom: 12px;">
+                            <tr>
+                                <td colspan="${nbColonnes}" style="font-size: 14pt; font-weight: bold; background-color: #163A5F; color: #ffffff; padding: 10px;">
+                                    🏢 Détail d'occupation par local — ${libelleSession} (${annee})
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="${nbColonnes}" style="font-size: 10pt; background-color: #f8fafc; color: #334155; padding: 6px;">
+                                    <strong>Filtres appliqués :</strong> ${texteFiltreType} | ${texteFiltreCreneau} | ${compteur?.textContent || ""}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: bold; background-color: #f1f5f9;">Légende des couleurs :</td>
+                                <td colspan="2" style="background-color: #dcfce7; color: #15803d; font-weight: bold; text-align: center;">
+                                    ■ Libre : local disponible
+                                </td>
+                                <td colspan="3" style="background-color: #dbeafe; color: #1e40af; font-weight: bold; text-align: center;">
+                                    ■ Occupé (&lt; 85 %) : remplissage normal
+                                </td>
+                                <td colspan="3" style="background-color: #fef08a; color: #854d0e; font-weight: bold; text-align: center;">
+                                    ■ Forte occupation (≥ 85 %) : proche capacité max
+                                </td>
+                                <td colspan="${Math.max(1, nbColonnes - 9)}" style="background-color: #fecaca; color: #7f1d1d; font-weight: bold; text-align: center;">
+                                    ■ Surcharge (&gt; 100 %) : capacité dépassée
+                                </td>
+                            </tr>
+                        </table>
+                        <br/>
+                        ${tableClone.outerHTML}
+                    </body>
+                    </html>
+                `;
+
+                const blob = new Blob(["\ufeff", htmlExcel], { type: "application/vnd.ms-excel;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const lien = document.createElement("a");
+                lien.href = url;
+                lien.download = nomFichier;
+                document.body.appendChild(lien);
+                lien.click();
+                document.body.removeChild(lien);
+                URL.revokeObjectURL(url);
+            });
+        }
+
+
+        
         zone.dataset.affiche = "oui";
         bouton.textContent = "🙈 Masquer l'occupation par local";
         zone.scrollIntoView({ behavior: "smooth", block: "start" });
