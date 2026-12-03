@@ -1163,3 +1163,40 @@ document.getElementById("btnExporterRecapPDF")
 
 document.getElementById("btnImprimerRecap")
     ?.addEventListener("click", imprimerRecap);
+/* =====================================================
+   DÉBLOCAGE UNIVERSEL DE L'ONGLET RÉCAPITULATIF
+===================================================== */
+
+document.addEventListener("click", function (evenement) {
+    const cible = evenement.target.closest("button, a, [data-section], [data-target]");
+    if (!cible) return;
+
+    const texte = (cible.textContent || "").toLowerCase();
+    const attr = (
+        (cible.dataset.section || "") + " " +
+        (cible.dataset.target || "") + " " +
+        (cible.getAttribute("href") || "")
+    ).toLowerCase();
+
+    // Détecte le bouton/lien Récapitulatif
+    if (!attr.includes("recap") && !texte.includes("récapitulatif") && !texte.includes("recapitulatif")) {
+        return;
+    }
+
+    const sectionRecap = document.getElementById("recap");
+    if (!sectionRecap) return;
+
+    // 1. Masquer toutes les sections admin et afficher #recap
+    document.querySelectorAll(".section-admin").forEach(section => {
+        const estRecap = section.id === "recap";
+        section.style.display = estRecap ? "block" : "none";
+        section.classList.toggle("active", estRecap);
+    });
+
+    // 2. Relancer le chargement des données du récapitulatif si disponible
+    if (typeof window.chargerRecapitulatif === "function") {
+        window.chargerRecapitulatif();
+    } else if (typeof chargerRecapitulatif === "function") {
+        chargerRecapitulatif();
+    }
+}, true);
