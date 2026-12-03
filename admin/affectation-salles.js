@@ -2396,11 +2396,12 @@ document.addEventListener("click", async function (evenement) {
                     const totalEtudiants = liste.reduce((s, item) => s + item.effectif, 0);
                     const taux = capacite > 0 ? Math.round((totalEtudiants / capacite) * 100) : 0;
 
-                    const details = liste.map(item =>
+                                       const details = liste.map(item =>
                         "<div><strong>" + item.filiere + "</strong>" +
                         (item.effectif ? " (" + item.effectif + ")" : "") +
-" + item.matiere + "
-).join("");
+                        "<br><small style='color:#475569;'>" + matiere + "</small></div>"
+                    ).join("<hr style='margin:3px 0;border:0;border-top:1px dashed #cbd5e1;'>");
+
 td.innerHTML = details +
 "" +
 totalEtudiants + "/" + capacite + " pl. (" + taux + "%)";
