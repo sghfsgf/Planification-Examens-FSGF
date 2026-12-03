@@ -2168,9 +2168,6 @@ window.diagnostiquerDatesAffectations = async function () {
 };
 
 /* =====================================================
-   VUE D'OCCUPATION PAR LOCAL (MATRICE LOCAUX × CRÉNEAUX)
-===================================================== */
-/* =====================================================
    VUE D'OCCUPATION PAR LOCAL (SANS MODIFIER SIAD.JS)
 ===================================================== */
 
@@ -2179,11 +2176,15 @@ document.addEventListener("click", async function (evenement) {
     if (!bouton) return;
 
     const zone = document.getElementById("zoneOccupationLocaux");
-    if (!zone) return;
+    if (!zone) {
+        alert("Erreur : conteneur #zoneOccupationLocaux introuvable.");
+        return;
+    }
 
     if (zone.dataset.affiche === "oui") {
         zone.innerHTML = "";
         zone.dataset.affiche = "non";
+        bouton.textContent = "📊 Afficher l'occupation par local";
         return;
     }
 
@@ -2191,8 +2192,6 @@ document.addEventListener("click", async function (evenement) {
         || document.getElementById("anneeAffectationSalles")?.value;
     const session = document.getElementById("sessionSIAD")?.value
         || document.getElementById("sessionAffectationSalles")?.value;
-    const semestre = document.getElementById("semestreAffectationSalles")?.value || "";
-    const regime = document.getElementById("regimeAffectationSalles")?.value || "";
 
     if (!annee || !session) {
         zone.innerHTML = "<p style='color:#b45309;font-weight:bold;'>⚠️ Sélectionnez d'abord une année universitaire et une session dans SIAD.</p>";
@@ -2200,7 +2199,7 @@ document.addEventListener("click", async function (evenement) {
     }
 
     bouton.disabled = true;
-    zone.innerHTML = "<p>⏳ Construction de la vue d'occupation des locaux...</p>";
+    zone.innerHTML = "<p>⏳ Chargement de la matrice des locaux depuis Firestore...</p>";
 
     function formaterDateCourteFR(cleISO) {
         const [a, m, j] = cleISO.split("-").map(Number);
@@ -2210,27 +2209,39 @@ document.addEventListener("click", async function (evenement) {
     }
 
     try {
-        const donnees = await window.generationExamens.obtenirDonnees();
-        const salles = (donnees.sallesAmphis || [])
-            .filter(s => s && s.code)
-            .sort((a, b) => String(a.code).localeCompare(String(b.code), "fr", { numeric: true }));
+        // Lecture directe dans Firestore (indépendant de l'état de generation.js)
+        const [snapCalendriers, snapSalles, snapEffectifs] = await Promise.all([
+            getDocs(collection(db, "calendriers")),
+            getDocs(collection(db, "salles_amphis")),
+            getDocs(collection(db, "effectifs"))
+        ]);
 
-        const effectifs = donnees.effectifs || [];
-        const snapshot = await getDocs(collection(db, "calendriers"));
-
-        const calendriersSession = snapshot.docs
+        const salles = snapSalles.docs
             .map(d => ({ id: d.id, ...d.data() }))
-            .filter(c => {
-                if (c.statut !== "publie") return false;
-                if (String(c.anneeUniversitaire ?? "").trim() !== annee) return false;
-                if (String(c.sessionCode ?? "").trim() !== session) return false;
-                if (semestre && String(c.semestreCode ?? "").trim() !== semestre) return false;
-                if (regime && String(c.regimeCode ?? "").trim() !== regime) return false;
-                return true;
-            });
+            .filter(s => s && (s.code || s.id))
+            .map(s => ({
+                code: String(s.code ?? s.id).trim(),
+                capacite: Number(s.capacite) || 0
+            }))
+            .sort((a, b) => a.code.localeCompare(b.code, "fr", { numeric: true }));
+
+        const effectifs = snapEffectifs.docs.map(d => d.data());
+
+        const calendriersSession = snapCalendriers.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(c =>
+                c.statut === "publie" &&
+                String(c.anneeUniversitaire ?? "").trim() === annee &&
+                String(c.sessionCode ?? "").trim() === session
+            );
 
         if (calendriersSession.length === 0) {
-            zone.innerHTML = "<p>Aucun calendrier publié trouvé pour cette sélection.</p>";
+            zone.innerHTML = "<p class='siad-message'>Aucun calendrier publié trouvé pour " + annee + " / " + session + ".</p>";
+            return;
+        }
+
+        if (salles.length === 0) {
+            zone.innerHTML = "<p class='siad-message'>Aucun local trouvé dans la collection salles_amphis.</p>";
             return;
         }
 
@@ -2264,12 +2275,13 @@ document.addEventListener("click", async function (evenement) {
 
                     if (cellule.estOccupee === true && locaux.length > 0) {
                         locaux.forEach(codeLocal => {
-                            const repLocal = repartition.find(r => r.codeLocal === codeLocal);
+                            const codeNorm = String(codeLocal).trim();
+                            const repLocal = repartition.find(r => String(r.codeLocal).trim() === codeNorm);
                             const nbEtudiants = repLocal
                                 ? Number(repLocal.effectif)
                                 : (locaux.length === 1 && effectifFiliere ? effectifFiliere : 0);
 
-                            const cleOcc = codeLocal + "@@" + cleCreneau;
+                            const cleOcc = codeNorm + "@@" + cleCreneau;
                             if (!mapOccupations.has(cleOcc)) {
                                 mapOccupations.set(cleOcc, []);
                             }
@@ -2384,28 +2396,23 @@ document.addEventListener("click", async function (evenement) {
                         td.style.backgroundColor = "#e0f2fe";
                         td.style.color = "#075985";
                     }
-                }
-
-                tr.appendChild(td);
-            });
-
-            tbody.appendChild(tr);
-        });
-
-        table.appendChild(tbody);
-        const wrapper = document.createElement("div");
-        wrapper.className = "siad-table-wrapper";
-        wrapper.appendChild(table);
-
-        zone.innerHTML = "";
-        zone.appendChild(wrapper);
-        zone.dataset.affiche = "oui";
-
-    } catch (erreur) {
-        console.error("Erreur vue occupation par local :", erreur);
-        zone.innerHTML = "<p style='color:red;'>❌ Erreur : " + erreur.message + "</p>";
-    } finally {
-        bouton.disabled = false;
-    }
+}
+tr.appendChild(td);
 });
-
+tbody.appendChild(tr);
+});
+table.appendChild(tbody);
+const wrapper = document.createElement("div");
+wrapper.className = "siad-table-wrapper";
+wrapper.appendChild(table);
+zone.innerHTML = "";
+zone.appendChild(wrapper);
+zone.dataset.affiche = "oui";
+bouton.textContent = "🙈 Masquer l'occupation par local";
+} catch (erreur) {
+console.error("Erreur vue occupation par local :", erreur);
+zone.innerHTML = "❌ Erreur : " + erreur.message + "";
+} finally {
+bouton.disabled = false;
+}
+});
