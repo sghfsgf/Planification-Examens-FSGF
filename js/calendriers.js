@@ -583,7 +583,8 @@ const colCartoucheDebut = Math.max(2, totalColonnes - 5); // Colonne J (index 9)
                         alignment: {
                             horizontal: (!estEntete && c === 0) ? "left" : "center",
                             vertical: "middle",
-                            wrapText: true
+                            wrapText: !estMatierePleine,
+                            textRotation: estMatierePleine ? 90 : 0
                         },
                         fill: {
                             patternType: "solid",
@@ -595,18 +596,20 @@ const colCartoucheDebut = Math.max(2, totalColonnes - 5); // Colonne J (index 9)
             }
 
             // Largeurs de colonnes et hauteurs de lignes
+           // Largeurs de colonnes (créneaux plus étroits pour le texte vertical à 90°)
             feuille["!cols"] = [
                 { wch: 18 },
                 { wch: 22 },
-                ...Array.from({ length: nbCreneauxTotal }, () => ({ wch: 20 }))
+                ...Array.from({ length: nbCreneauxTotal }, () => ({ wch: 8 }))
             ];
 
+             // Hauteurs de lignes (plus hautes pour accueillir les libellés verticaux)
             feuille["!rows"] = [];
             feuille["!rows"][9] = { hpt: 32 };
             feuille["!rows"][12] = { hpt: 26 };
             feuille["!rows"][13] = { hpt: 24 };
             for (let r = 14; r < totalLignes; r++) {
-                feuille["!rows"][r] = { hpt: 38 };
+                feuille["!rows"][r] = { hpt: 110 };
             }
 
             feuille["!pageSetup"] = {
