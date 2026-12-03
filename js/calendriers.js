@@ -818,340 +818,237 @@ colonnes.sort(
     if (selectNiveau) selectNiveau.addEventListener("change", construireCalendrier);
     // Aucun prérequis Excel pour consulter un planning déjà publié.
 
- // =====================================================
-    // EXPORT EXCEL DU CALENDRIER
     // =====================================================
-    const btnExportExcel =
-        document.getElementById("btnExportExcel");
+    // EXPORT EXCEL OFFICIEL DU CALENDRIER (SSE-ENR-01)
+    // =====================================================
+    const btnExportExcel = document.getElementById("btnExportExcel");
 
     if (btnExportExcel) {
-        btnExportExcel.addEventListener(
-            "click",
-            function () {
-                const tableauExcel =
-                    document.getElementById("tableauCalendrier");
+        btnExportExcel.addEventListener("click", async function () {
+            const tableauExcel = document.getElementById("tableauCalendrier");
 
-                if (!tableauExcel) {
-                    console.error(
-                        "❌ Tableau du calendrier introuvable."
-                    );
-                    return;
-                }
-
-                // -------------------------------------------------
-                // Création du classeur Excel
-                // -------------------------------------------------
-                const workbook =
-                    XLSX.utils.book_new();
-
-                const feuille =
-                    XLSX.utils.table_to_sheet(
-                        tableauExcel,
-                        {
-                            raw: true,
-                            origin: "A4"
-                        }
-                    );
-
-                // -------------------------------------------------
-                // Titre du calendrier sur une seule ligne
-                // -------------------------------------------------
-                const titreCalendrier =
-                    document.querySelector("#calendriers .carte h2");
-
-                if (titreCalendrier) {
-                    feuille.A1 = {
-                        t: "s",
-                        v: titreCalendrier.textContent
-                            .replace(/\s+/g, " ")
-                            .trim(),
-                        s: {
-                            font: {
-                                name: "Times New Roman",
-                                sz: 16,
-                                bold: true
-                            },
-                            alignment: {
-                                horizontal: "center",
-                                vertical: "center",
-                                wrapText: false,
-                                shrinkToFit: true
-                            },
-                            border: {
-                                top: {
-                                    style: "thin",
-                                    color: { rgb: "000000" }
-                                },
-                                bottom: {
-                                    style: "thin",
-                                    color: { rgb: "000000" }
-                                },
-                                left: {
-                                    style: "thin",
-                                    color: { rgb: "000000" }
-                                },
-                                right: {
-                                    style: "thin",
-                                    color: { rgb: "000000" }
-                                }
-                            }
-                        }
-                    };
-
-                    // Fusionner le titre sur toute la largeur du calendrier
-                    const plageCalendrier =
-                        XLSX.utils.decode_range(feuille["!ref"]);
-
-                    feuille["!merges"] = feuille["!merges"] || [];
-                    feuille["!merges"].push({
-                        s: { r: 0, c: 0 },
-                        e: {
-                            r: 0,
-                            c: plageCalendrier.e.c
-                        }
-                    });
-
-                    // Hauteur de la ligne du titre
-                    feuille["!rows"] = feuille["!rows"] || [];
-                    feuille["!rows"][0] = { hpt: 30 };
-                }
-
-                // -------------------------------------------------
-                // Style des cellules pour reproduire l'impression
-                // -------------------------------------------------
-                if (feuille["!ref"]) {
-                    const plage =
-                        XLSX.utils.decode_range(
-                            feuille["!ref"]
-                        );
-
-                    // Nombre de lignes avant et dans l'en-tête du tableau Excel
-                    const nombreLignesEntete =
-                        3 + (
-                            tableauExcel.tHead
-                                ? tableauExcel.tHead.rows.length
-                                : 0
-                        );
-
-                    // Matières présentes dans le calendrier
-                    const matieresCalendrier =
-                        new Set(
-                            Array.from(
-                                tableauExcel.querySelectorAll(
-                                    ".cellule-examen"
-                                )
-                            ).map(function (cellule) {
-                                return cellule.textContent.trim();
-                            })
-                        );
-
-                    for (
-                        let ligne = plage.s.r;
-                        ligne <= plage.e.r;
-                        ligne++
-                    ) {
-                        for (
-                            let colonne = plage.s.c;
-                            colonne <= plage.e.c;
-                            colonne++
-                        ) {
-                            const adresse =
-                                XLSX.utils.encode_cell({
-                                    r: ligne,
-                                    c: colonne
-                                });
-
-                            // Préserver le style spécifique du titre en A1
-                            if (adresse === "A1") {
-                                continue;
-                            }
-
-                            // Ignorer les cellules absentes hors du corps du calendrier
-                            if (!feuille[adresse]) {
-                                if (
-                                    ligne < nombreLignesEntete ||
-                                    colonne < 2
-                                ) {
-                                    continue;
-                                }
-                                continue;
-                            }
-
-                            const valeurCellule =
-                                feuille[adresse].v != null
-                                    ? String(
-                                        feuille[adresse].v
-                                    ).trim()
-                                    : "";
-
-                            const estEntete =
-                                ligne < nombreLignesEntete;
-                            const estFiliere =
-                                colonne === 0 &&
-                                ligne >= nombreLignesEntete;
-                            const estAmphi =
-                                colonne === 1 &&
-                                ligne >= nombreLignesEntete;
-                            const estMatiere =
-                                valeurCellule !== "" &&
-                                matieresCalendrier.has(
-                                    valeurCellule
-                                );
-
-                            // Taille de police selon le type de cellule
-                            let taillePolice = 11;
-                            if (estEntete || estFiliere) {
-                                taillePolice = 7;
-                            } else if (estAmphi) {
-                                taillePolice = 9;
-                            }
-
-                            feuille[adresse].s = {
-                                font: {
-                                    name: "Arial",
-                                    sz: taillePolice,
-                                    bold:
-                                        estEntete ||
-                                        estFiliere ||
-                                        estAmphi
-                                },
-                                alignment: {
-                                    horizontal: "center",
-                                    vertical: "center",
-                                    wrapText: true
-                                },
-                                border: {
-                                    top: {
-                                        style: "thin",
-                                        color: { rgb: "000000" }
-                                    },
-                                    bottom: {
-                                        style: "thin",
-                                        color: { rgb: "000000" }
-                                    },
-                                    left: {
-                                        style: "thin",
-                                        color: { rgb: "000000" }
-                                    },
-                                    right: {
-                                        style: "thin",
-                                        color: { rgb: "000000" }
-                                    }
-                                }
-                            };
-
-                            // Fond des en-têtes et des deux premières colonnes
-                            if (
-                                ligne === 0 ||
-                                colonne === 0 ||
-                                colonne === 1
-                            ) {
-                                feuille[adresse].s.fill = {
-                                    fgColor: {
-                                        rgb: "FCE4D6"
-                                    }
-                                };
-                            }
-
-                            // Matières : conserver 11 pt et le fond bleu
-                            if (estMatiere) {
-                                feuille[adresse].s.font = {
-                                    name: "Arial",
-                                    sz: 11,
-                                    bold: false
-                                };
-                                feuille[adresse].s.fill = {
-                                    fgColor: {
-                                        rgb: "99CCFF"
-                                    }
-                                };
-                                feuille[adresse].s.alignment = {
-                                    horizontal: "center",
-                                    vertical: "center",
-                                    wrapText: false,
-                                    textRotation: 90
-                                };
-                            }
-                        }
-                    }
-                }
-
-                // Mise en page : A3 paysage
-                feuille["!pageSetup"] = {
-                    paperSize: 8,
-                    orientation: "landscape",
-                    fitToWidth: 1,
-                    fitToHeight: 0
-                };
-                feuille["!fitToPage"] = true;
-
-                // -------------------------------------------------
-                // Ajout de la feuille au classeur
-                // -------------------------------------------------
-                XLSX.utils.book_append_sheet(
-                    workbook,
-                    feuille,
-                    "Calendrier"
-                );
-
-                // -------------------------------------------------
-                // Nom du fichier
-                // -------------------------------------------------
-                const niveau =
-                    niveauCalendrier
-                        ? niveauCalendrier.textContent.trim()
-                        : "Niveau";
-                const semestre =
-                    selectSemestre
-                        ? selectSemestre.value
-                        : "Semestre";
-                const regime =
-                    selectRegime
-                        ? selectRegime.value
-                        : "Regime";
-                const sessionSelectionneeExport = sessionsDuFiltre().find(
-                    session => cleSession(session) === selectSession.value);
-                const session = sessionSelectionneeExport
-                    ? sessionSelectionneeExport.sessionCode
-                    : "Session";
-
-                const nomFichier =
-                    "Calendrier_" +
-                    niveau + "_" +
-                    semestre + "_" +
-                    regime + "_" +
-                    session +
-                    ".xlsx";
-
-    
-
-                // -------------------------------------------------
-                // Export
-                // -------------------------------------------------
-                console.log(
-                    "STYLE A1 :",
-                    JSON.stringify(feuille.A1?.s, null, 2)
-                );
-                console.log(
-                    "FUSIONS :",
-                    JSON.stringify(feuille["!merges"], null, 2)
-                );
-
-                XLSX.writeFile(
-                    workbook,
-                    nomFichier
-                );
-
-                console.log("Style du titre A1 :", feuille.A1?.s);
-                console.log("Valeur du titre A1 :", feuille.A1?.v);
-                console.log("Plage Excel :", feuille["!ref"]);
-                console.log(
-                    "✓ Calendrier exporté en Excel :",
-                    nomFichier
-                );
+            if (!tableauExcel || !tableauExcel.tHead || !tableauExcel.tBodies.length) {
+                alert("Veuillez d'abord afficher un calendrier avant d'exporter.");
+                return;
             }
-        );
-    }
+
+            if (typeof ExcelJS === "undefined") {
+                alert("Erreur : ExcelJS n'est pas chargé dans index.html.");
+                return;
+            }
+
+            // 1. Récupération des métadonnées sélectionnées
+            const niveau = getNiveauCode() || "L1";
+            const semestre = selectSemestre ? selectSemestre.value : "";
+            const regime = selectRegime ? selectRegime.value : "";
+            const sessionSelectionneeExport = sessionsDuFiltre().find(
+                s => cleSession(s) === selectSession.value
+            );
+            const sessionLibelle = sessionSelectionneeExport
+                ? (sessionSelectionneeExport.sessionLibelle || sessionSelectionneeExport.sessionCode)
+                : "";
+            const sessionCode = sessionSelectionneeExport
+                ? sessionSelectionneeExport.sessionCode
+                : "Session";
+            const anneeUniv = sessionSelectionneeExport
+                ? sessionSelectionneeExport.anneeUniversitaire
+                : (document.getElementById("anneeAffichee")?.textContent?.trim() || "");
+
+            // 2. Extraction des dates (ligne 1 du thead) et créneaux (ligne 2 du thead)
+            const thDates = Array.from(tableauExcel.querySelectorAll("thead tr:first-child th")).slice(2);
+            const thHeures = Array.from(tableauExcel.querySelectorAll("thead tr:nth-child(2) th"));
+
+            let indexHeure = 0;
+            const datesGroupes = thDates.map(th => {
+                const span = Number(th.getAttribute("colspan")) || 1;
+                const creneaux = thHeures.slice(indexHeure, indexHeure + span).map(h => h.textContent.trim());
+                indexHeure += span;
+                return { libelle: th.textContent.trim(), creneaux };
+            });
+
+            // 3. Extraction des lignes du tbody
+            const lignesFilieres = Array.from(tableauExcel.querySelectorAll("tbody tr")).map(tr => {
+                const tds = Array.from(tr.querySelectorAll("td, th"));
+                return {
+                    filiere: tds[0]?.textContent.trim() || "",
+                    amphis: tds[1]?.textContent.trim() || "",
+                    cellules: tds.slice(2).map(td => td.textContent.trim())
+                };
+            });
+
+            if (lignesFilieres.length === 0 || datesGroupes.length === 0) {
+                alert("Aucune donnée à exporter pour cette sélection.");
+                return;
+            }
+
+            // 4. Création du classeur ExcelJS (Format officiel SSE-ENR-01)
+            const workbook = new ExcelJS.Workbook();
+            const sheet = workbook.addWorksheet("CALENDRIER " + niveau);
+
+            const nbCreneauxTotal = datesGroupes.reduce((acc, g) => acc + g.creneaux.length, 0);
+            const totalColonnes = 2 + nbCreneauxTotal;
+            const colCartoucheDebut = Math.max(3, totalColonnes - 4); // Colonne J (10) sur 14 colonnes
+
+            const bordureFine = {
+                top: { style: "thin", color: { argb: "FF000000" } },
+                left: { style: "thin", color: { argb: "FF000000" } },
+                bottom: { style: "thin", color: { argb: "FF000000" } },
+                right: { style: "thin", color: { argb: "FF000000" } }
+            };
+
+            // En-tête institutionnel à gauche (A1:I6)
+            sheet.mergeCells(1, 1, 2, colCartoucheDebut - 1);
+            const cellRep = sheet.getRow(1).getCell(1);
+            cellRep.value = "RÉPUBLIQUE TUNISIENNE\nMinistère de l'Enseignement Supérieur et de la Recherche Scientifique";
+            cellRep.font = { name: "Calibri", size: 10, bold: true };
+            cellRep.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+
+            sheet.mergeCells(3, 1, 4, colCartoucheDebut - 1);
+            const cellUniv = sheet.getRow(3).getCell(1);
+            cellUniv.value = "Université de Gafsa — Faculté des Sciences de Gafsa";
+            cellUniv.font = { name: "Calibri", size: 11, bold: true };
+            cellUniv.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+
+            sheet.mergeCells(5, 1, 6, colCartoucheDebut - 1);
+            const cellDoc = sheet.getRow(5).getCell(1);
+            cellDoc.value = "ENREGISTREMENT — CALENDRIER DES EXAMENS";
+            cellDoc.font = { name: "Calibri", size: 10, bold: true };
+            cellDoc.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+
+            // Cartouche officiel à droite (Lignes 1, 3, 5)
+            [
+                { ligne: 1, texte: "Code: SSE-ENR-01" },
+                { ligne: 3, texte: "Version : A" },
+                { ligne: 5, texte: "Date : 01/09/2024" }
+            ].forEach(item => {
+                const row = sheet.getRow(item.ligne);
+                sheet.mergeCells(item.ligne, colCartoucheDebut, item.ligne, totalColonnes);
+                const cell = row.getCell(colCartoucheDebut);
+                cell.value = item.texte;
+                cell.font = { name: "Calibri", size: 11, bold: true };
+                cell.alignment = { vertical: "middle", horizontal: "left" };
+            });
+
+            // Encadrement de toute la zone d'en-tête officiel (Lignes 1 à 6)
+            for (let r = 1; r <= 6; r++) {
+                sheet.getRow(r).height = 20;
+                for (let c = 1; c <= totalColonnes; c++) {
+                    const cell = sheet.getRow(r).getCell(c);
+                    cell.border = {
+                        top: r === 1 ? { style: "thin", color: { argb: "FF000000" } } : undefined,
+                        bottom: r === 6 ? { style: "thin", color: { argb: "FF000000" } } : undefined,
+                        left: (c === 1 || c === colCartoucheDebut) ? { style: "thin", color: { argb: "FF000000" } } : undefined,
+                        right: c === totalColonnes ? { style: "thin", color: { argb: "FF000000" } } : undefined
+                    };
+                }
+            }
+
+            // Titre officiel du calendrier (Ligne 10)
+            const titreOfficiel = ("CALENDRIER " + niveau + " — " + sessionLibelle + " " + regime + " — " + anneeUniv).toUpperCase();
+            sheet.mergeCells(10, 1, 10, totalColonnes);
+            const cellTitre = sheet.getRow(10).getCell(1);
+            cellTitre.value = titreOfficiel;
+            cellTitre.font = { name: "Calibri", size: 14, bold: true };
+            cellTitre.alignment = { vertical: "middle", horizontal: "center" };
+            sheet.getRow(10).height = 28;
+
+            // En-têtes du planning (Lignes 13 et 14)
+            const rowDates = sheet.getRow(13);
+            const rowHeures = sheet.getRow(14);
+            rowDates.height = 24;
+            rowHeures.height = 22;
+
+            sheet.mergeCells(13, 1, 14, 1);
+            rowDates.getCell(1).value = "FILIÈRE";
+
+            sheet.mergeCells(13, 2, 14, 2);
+            rowDates.getCell(2).value = "AMPHIS";
+
+            let colIndex = 3;
+            datesGroupes.forEach(groupe => {
+                const nb = groupe.creneaux.length;
+                if (nb > 1) {
+                    sheet.mergeCells(13, colIndex, 13, colIndex + nb - 1);
+                }
+                rowDates.getCell(colIndex).value = groupe.libelle;
+
+                groupe.creneaux.forEach((horaire, idx) => {
+                    rowHeures.getCell(colIndex + idx).value = horaire;
+                });
+
+                colIndex += nb;
+            });
+
+            for (let r = 13; r <= 14; r++) {
+                for (let c = 1; c <= totalColonnes; c++) {
+                    const cell = sheet.getRow(r).getCell(c);
+                    cell.font = { name: "Calibri", size: 10, bold: true };
+                    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+                    cell.fill = {
+                        type: "pattern",
+                        pattern: "solid",
+                        fgColor: { argb: "FFF2F2F2" }
+                    };
+                    cell.border = bordureFine;
+                }
+            }
+
+            // Lignes des filières (à partir de la ligne 15)
+            lignesFilieres.forEach((ligne, idx) => {
+                const row = sheet.getRow(15 + idx);
+                row.height = 34;
+
+                const cFiliere = row.getCell(1);
+                cFiliere.value = ligne.filiere;
+                cFiliere.font = { name: "Calibri", size: 10, bold: true };
+                cFiliere.alignment = { vertical: "middle", horizontal: "left" };
+                cFiliere.border = bordureFine;
+
+                const cAmphis = row.getCell(2);
+                cAmphis.value = ligne.amphis;
+                cAmphis.font = { name: "Calibri", size: 10, bold: true };
+                cAmphis.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+                cAmphis.border = bordureFine;
+
+                for (let i = 0; i < nbCreneauxTotal; i++) {
+                    const cell = row.getCell(3 + i);
+                    cell.value = ligne.cellules[i] || "";
+                    cell.font = { name: "Calibri", size: 9, bold: false };
+                    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+                    cell.border = bordureFine;
+                }
+            });
+
+            // Largeurs de colonnes et mise en page impression A4 Paysage
+sheet.getColumn(1).width = 16;
+sheet.getColumn(2).width = 18;
+for (let c = 3; c <= totalColonnes; c++) {
+sheet.getColumn(c).width = 18;
+}
+sheet.pageSetup = {
+orientation: "landscape",
+paperSize: 9,
+fitToPage: true,
+fitToWidth: 1,
+fitToHeight: 1
+};
+// Téléchargement du fichier .xlsx
+const buffer = await workbook.xlsx.writeBuffer();
+const blob = new Blob([buffer], {
+type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+});
+const url = URL.createObjectURL(blob);
+const lien = document.createElement("a");
+lien.href = url;
+lien.download = ("Calendrier_" + niveau + "" + semestre + "" + regime + "" + sessionCode + "" + anneeUniv + ".xlsx")
+.replace(/[^a-zA-Z0-9.-]+/g, "");
+document.body.appendChild(lien);
+lien.click();
+document.body.removeChild(lien);
+URL.revokeObjectURL(url);
+console.log("✓ Calendrier officiel exporté en Excel :", lien.download);
+});
+}
 
 // =====================================================
 // IMPRESSION / PDF DU CALENDRIER
