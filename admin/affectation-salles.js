@@ -2326,7 +2326,6 @@ document.addEventListener("click", async function (evenement) {
             g.creneaux.push(cr);
         });
 
-        // Construction du tableau
         const table = document.createElement("table");
         table.className = "siad-table";
         table.style.borderCollapse = "collapse";
@@ -2400,13 +2399,9 @@ document.addEventListener("click", async function (evenement) {
                     const details = liste.map(item =>
                         "<div><strong>" + item.filiere + "</strong>" +
                         (item.effectif ? " (" + item.effectif + ")" : "") +
-                        "<br><small style='color:#475569;'>" + item.matiere + "</small></div>"
-                    ).join("<hr style='margin:3px 0;border:0;border-top:1px dashed #cbd5e1;'>");
-
-                    td.innerHTML = details +
-                        "<div style='margin-top:4px;font-size:11px;font-weight:bold;'>" +
-                        totalEtudiants + "/" + capacite + " pl. (" + taux + "%)</div>";
-
+"
+" + item.matiere + ""
+).join("");
 td.innerHTML = details +
 "" +
 totalEtudiants + "/" + capacite + " pl. (" + taux + "%)";
@@ -2432,65 +2427,39 @@ const wrapper = document.createElement("div");
 wrapper.className = "siad-table-wrapper";
 wrapper.style.cssText = "display:block !important; width:100% !important; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
 wrapper.appendChild(table);
-// Titre + Légende des couleurs + Barre de filtres rapides
 const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.[0]?.textContent?.trim() || session;
-
 const optionsCreneaux = creneauxTries.map(cr =>
-    `<option value="${cr.cle}">${formaterDateCourteFR(cr.dateISO)} — C${cr.ordre} (${cr.horaire})</option>`
+<option value="${cr.cle}">${formaterDateCourteFR(cr.dateISO)} — C${cr.ordre} (${cr.horaire})</option>
 ).join("");
-
 const enteteOccupation = document.createElement("div");
 enteteOccupation.style.cssText = "margin-bottom: 12px; padding: 14px; background: #ffffff; border: 1px solid #d5dfea; border-radius: 8px;";
-enteteOccupation.innerHTML = `
-    <h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">
-        🏢 Détail d'occupation par local — ${libelleSession} (${annee})
-    </h3>
-    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-            <span style="width: 15px; height: 15px; background: #dcfce7; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span>
-            <strong>Libre</strong> : local disponible
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-            <span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span>
-            <strong>Occupé (&lt; 85 %)</strong> : remplissage normal
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-            <span style="width: 15px; height: 15px; background: #fef08a; border: 1px solid #eab308; border-radius: 3px; display: inline-block;"></span>
-            <strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-            <span style="width: 15px; height: 15px; background: #fecaca; border: 2px solid #dc2626; border-radius: 3px; display: inline-block;"></span>
-            <strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée
-        </span>
-    </div>
-    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px;">
-        <label style="font-weight: 600; color: #1e293b;">
-            Type de local :
-            <select id="filtreTypeLocalOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">
-                <option value="tous">Tous (${salles.length})</option>
-                <option value="amphi">Amphis uniquement (${salles.filter(s => s.categorie === "amphi").length})</option>
-                <option value="salle">Salles uniquement (${salles.filter(s => s.categorie === "salle").length})</option>
-            </select>
-        </label>
-        <label style="font-weight: 600; color: #1e293b;">
-            Libres uniquement sur le créneau :
-            <select id="filtreCreneauLibreOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">
-                <option value="">— Afficher tous les locaux —</option>
-                ${optionsCreneaux}
-            </select>
-        </label>
-        <span id="compteurLocauxFiltres" style="margin-left: auto; font-weight: 600; color: #163A5F;">
-            ${salles.length} local/aux affiché(s)
-        </span>
-        <button id="btnExporterOccupationExcel" type="button" style="padding: 7px 12px; background: #16805D; color: #ffffff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">
-            📥 Exporter en Excel
-        </button>
-    </div>
-`;
-
+enteteOccupation.innerHTML = [
+<h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">🏢 Détail d'occupation par local — ${libelleSession} (${annee})</h3>,
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">,
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dcfce7; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span><strong>Libre</strong> : local disponible</span>,
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span><strong>Occupé (&lt; 85 %)</strong> : remplissage normal</span>,
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fef08a; border: 1px solid #eab308; border-radius: 3px; display: inline-block;"></span><strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale</span>,
+<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fecaca; border: 2px solid #dc2626; border-radius: 3px; display: inline-block;"></span><strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée</span>,
+</div>,
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px;">,
+<label style="font-weight: 600; color: #1e293b;">Type de local : ,
+<select id="filtreTypeLocalOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">,
+<option value="tous">Tous (${salles.length})</option>,
+<option value="amphi">Amphis uniquement (${salles.filter(s => s.categorie === "amphi").length})</option>,
+<option value="salle">Salles uniquement (${salles.filter(s => s.categorie === "salle").length})</option>,
+</select></label>,
+<label style="font-weight: 600; color: #1e293b;">Libres uniquement sur le créneau : ,
+<select id="filtreCreneauLibreOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">,
+<option value="">— Afficher tous les locaux —</option>,
+optionsCreneaux,
+</select></label>,
+<span id="compteurLocauxFiltres" style="margin-left: auto; font-weight: 600; color: #163A5F;">${salles.length} local/aux affiché(s)</span>,
+<button id="btnExporterOccupationExcel" type="button" style="padding: 7px 12px; background: #16805D; color: #ffffff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">📥 Exporter en Excel</button>,
+</div>
+].join("");
 const sectionSiad = document.getElementById("siad");
 if (sectionSiad) {
-    sectionSiad.style.display = "block";
+sectionSiad.style.display = "block";
 }
 zone.style.cssText = "display:block !important; width:100% !important; min-height:300px !important; margin-top:15px; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
 zone.innerHTML = "";
@@ -2498,8 +2467,6 @@ zone.appendChild(enteteOccupation);
 zone.appendChild(wrapper);
 zone.dataset.affiche = "oui";
 bouton.textContent = "🙈 Masquer l'occupation par local";
-
-// Logique de filtrage instantané
 const selectType = document.getElementById("filtreTypeLocalOccupation");
 const selectCreneauLibre = document.getElementById("filtreCreneauLibreOccupation");
 const compteur = document.getElementById("compteurLocauxFiltres");
@@ -2524,12 +2491,10 @@ compteur.textContent = visibles + " local/aux affiché(s) sur " + salles.length;
 }
 selectType.addEventListener("change", appliquerFiltresLocaux);
 selectCreneauLibre.addEventListener("change", appliquerFiltresLocaux);
-// Export Excel
 const btnExportExcel = document.getElementById("btnExporterOccupationExcel");
 if (btnExportExcel) {
 btnExportExcel.addEventListener("click", function () {
-const nomFichier = Occupation_Locaux_${annee}_${session}
-.replace(/[^a-zA-Z0-9_-]+/g, "_") + ".xls";
+const nomFichier = Occupation_Locaux_${annee}_${session}.replace(/[^a-zA-Z0-9_-]+/g, "_") + ".xls";
 const texteFiltreType = selectType?.selectedOptions?.[0]?.textContent || "Tous";
 const texteFiltreCreneau = selectCreneauLibre?.value
 ? "Libres sur : " + (selectCreneauLibre.selectedOptions[0]?.textContent || "")
@@ -2550,17 +2515,17 @@ cell.style.border = "1px solid #94a3b8";
 cell.style.padding = "6px 8px";
 cell.style.verticalAlign = "middle";
 });
-const htmlExcel = `
-
-br{mso-data-placement:same-cell;}td,th{border:1px solid #94a3b8;font-family:Calibri,Arial,sans-serif;}
-
-🏢 Détail d'occupation par local — \({libelleSession} (\){annee})
-Filtres appliqués : \({texteFiltreType} | \){texteFiltreCreneau} | ${compteur?.textContent || ""}
-
-${tableClone.outerHTML}
-
-
-`;
+const htmlExcel = [
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">,
+<head><meta charset="UTF-8"><style>br{mso-data-placement:same-cell;}td,th{border:1px solid #94a3b8;font-family:Calibri,Arial,sans-serif;}</style></head>,
+<body>,
+<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;margin-bottom:12px;">,
+<tr><td colspan="${nbColonnes}" style="font-size:14pt;font-weight:bold;background-color:#163A5F;color:#ffffff;padding:10px;">🏢 Détail d'occupation par local — ${libelleSession} (${annee})</td></tr>,
+<tr><td colspan="${nbColonnes}" style="font-size:10pt;background-color:#f8fafc;color:#334155;padding:6px;"><strong>Filtres appliqués :</strong> ${texteFiltreType} | ${texteFiltreCreneau} | ${compteur?.textContent || ""}</td></tr>,
+</table><br/>,
+tableClone.outerHTML,
+</body></html>
+].join("");
 const blob = new Blob(["\ufeff", htmlExcel], { type: "application/vnd.ms-excel;charset=utf-8;" });
 const url = URL.createObjectURL(blob);
 const lien = document.createElement("a");
