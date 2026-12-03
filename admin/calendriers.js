@@ -1640,3 +1640,74 @@ async function initialiserCalendriersApresFirestore() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialiserCalendriersApresFirestore, { once: true });
 else void initialiserCalendriersApresFirestore();
+/* =====================================================
+   SUPPRESSION D'UNE FILIÈRE AU CLIC SUR SA CELLULE (ADMIN/CALENDRIERS)
+===================================================== */
+
+const styleSuppressionFiliereCalendrierAdmin = document.createElement("style");
+styleSuppressionFiliereCalendrierAdmin.textContent = `
+    #calendriers-admin .tableau-calendrier tbody tr td:first-child {
+        cursor: pointer;
+        transition: background-color 0.15s, color 0.15s;
+    }
+    #calendriers-admin .tableau-calendrier tbody tr td:first-child:hover {
+        background-color: #fee2e2 !important;
+        color: #b91c1c !important;
+        text-decoration: line-through;
+    }
+`;
+document.head.appendChild(styleSuppressionFiliereCalendrierAdmin);
+
+document.addEventListener("click", function (evenement) {
+    if (etatCalendrier.busy || !etatCalendrier.selection) return;
+
+    const celluleFiliere = evenement.target.closest(
+        "#calendriers-admin .tableau-calendrier tbody tr td:first-child"
+    );
+    if (!celluleFiliere) return;
+
+    const planning = window.planningCalendrierAdmin;
+    if (!planning || !Array.isArray(planning.filieres)) return;
+
+    const codeFiliere = celluleFiliere.textContent.trim();
+    if (!codeFiliere) return;
+
+    if (planning.filieres.length <= 1) {
+        alert("⛔ Impossible de supprimer la dernière filière du calendrier.");
+        return;
+    }
+
+    const ok = confirm(
+        `⚠️ Voulez-vous vraiment supprimer la filière "${codeFiliere}" de ce calendrier ?\n\n(Cliquez ensuite sur "Enregistrer" puis "Publier" pour valider dans Firestore.)`
+    );
+    if (!ok) return;
+
+    // 1. Retirer la filière de window.planningCalendrierAdmin
+    planning.filieres = planning.filieres.filter(
+        f => String(f.filiereCode || "").trim() !== codeFiliere
+    );
+
+    // 2. Mettre à jour matieresCommunes et matieresSpecifiques pour que le contrôle global reste valide
+    if (Array.isArray(planning.matieresCommunes)) {
+        planning.matieresCommunes.forEach(mc => {
+            if (Array.isArray(mc.filieres)) {
+                mc.filieres = mc.filieres.filter(code => String(code).trim() !== codeFiliere);
+            }
+        });
+        planning.matieresCommunes = planning.matieresCommunes.filter(
+            mc => Array.isArray(mc.filieres) && mc.filieres.length > 0
+        );
+    }
+
+    if (Array.isArray(planning.matieresSpecifiques)) {
+        planning.matieresSpecifiques = planning.matieresSpecifiques.filter(
+            ms => String(ms.filiereCode || "").trim() !== codeFiliere
+        );
+    }
+
+    // 3. Rafraîchir l'affichage et activer le bouton Enregistrer
+    window.planningCalendrierAdmin = planning;
+    invaliderCalendrier();
+    afficherPlanning(planning);
+    retourCalendrier(`✅ Filière "${codeFiliere}" supprimée. Cliquez sur "Enregistrer" puis "Publier" pour sauvegarder.`);
+});
