@@ -24,6 +24,30 @@
 
 <body>
 
+    <!-- Fenêtre de connexion Admin + Login -->
+<div id="ecranConnexionAdmin" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96); display: flex; align-items: center; justify-content: center; z-index: 99999;">
+    <form id="formConnexionAdmin" style="background: #ffffff; padding: 32px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 20px 35px rgba(0,0,0,0.35); font-family: system-ui, sans-serif;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <div style="font-size: 32px; margin-bottom: 6px;">🔐</div>
+            <h2 style="margin: 0; color: #163A5F; font-size: 20px;">Espace Administration</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #64748b;">Faculté des Sciences de Gafsa</p>
+        </div>
+
+        <label for="loginAdmin" style="display: block; font-weight: 600; font-size: 13px; color: #334155; margin-bottom: 6px;">Identifiant (Login)</label>
+        <input type="text" id="loginAdmin" placeholder="admin" required autocomplete="username" style="width: 100%; padding: 10px 12px; margin-bottom: 14px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px;">
+
+        <label for="mdpAdmin" style="display: block; font-weight: 600; font-size: 13px; color: #334155; margin-bottom: 6px;">Mot de passe</label>
+        <input type="password" id="mdpAdmin" placeholder="••••••••" required autocomplete="current-password" style="width: 100%; padding: 10px 12px; margin-bottom: 18px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px;">
+
+        <button type="submit" id="btnSoumettreConnexionAdmin" style="width: 100%; padding: 11px; background: #163A5F; color: #ffffff; border: none; border-radius: 6px; font-weight: 600; font-size: 14px; cursor: pointer;">
+            Se connecter
+        </button>
+
+        <p id="erreurConnexionAdmin" style="color: #dc2626; font-size: 13px; margin: 12px 0 0; text-align: center; min-height: 18px;"></p>
+    </form>
+</div>
+
+
 <!-- =====================================================
      EN-TÊTE ADMINISTRATION
 ====================================================== -->
