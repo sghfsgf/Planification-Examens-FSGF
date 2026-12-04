@@ -4,13 +4,13 @@
 // =====================================================
 
 import { initializeApp } from
-     "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+    "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
 
 import {
     initializeFirestore,
     persistentLocalCache,
     persistentMultipleTabManager
-} from  "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+} from "https://gstatic.com";
 
 
 // =====================================================
