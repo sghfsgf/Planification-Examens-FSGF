@@ -1,16 +1,17 @@
-// =====================================================
+c// =====================================================
 // FIREBASE CONFIGURATION
 // Planification des examens - FSGF
 // =====================================================
 
 import { initializeApp } from
-    "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+    "https://gstatic.com";
 
 import {
     initializeFirestore,
     persistentLocalCache,
     persistentMultipleTabManager
 } from "https://gstatic.com";
+
 
 // =====================================================
 // CONFIGURATION DU PROJET FIREBASE
@@ -21,7 +22,7 @@ const firebaseConfig = {
     apiKey: "AIzaSyCdnlH_EOawvaeT-HuBvmW8W5n7VnnZzkk",
 
     authDomain:
-        "planification-examens-fsgf.firebaseapp.com",
+        "https://firebaseapp.com",
 
     projectId:
         "planification-examens-fsgf",
