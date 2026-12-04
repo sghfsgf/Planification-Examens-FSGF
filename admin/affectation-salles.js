@@ -2578,7 +2578,7 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
 
 /* =====================================================
    EXPORT DONNÉES EXCEL — RÉCAPITULATIF (ADMIN)
-   Colonnes : FILIÈRE | AMPHIS | Matière | Créneau | Date
+   Colonnes : NIVEAU | FILIÈRE | AMPHIS | Matière | Créneau | Date
 ===================================================== */
 document.addEventListener("click", async function (evenement) {
     const btnExport = evenement.target.closest("#btnExportDonneesExcelRecap");
@@ -2642,6 +2642,8 @@ document.addEventListener("click", async function (evenement) {
             const planning = cal.planning;
             if (!planning || !Array.isArray(planning.filieres)) return;
 
+            const niveau = String(planning.niveauCode ?? cal.niveauCode ?? "").trim();
+
             planning.filieres.forEach(filiere => {
                 const locaux = Array.isArray(filiere.amphis) ? filiere.amphis : [];
                 const texteAmphis = locaux.length > 0
@@ -2659,6 +2661,7 @@ document.addEventListener("click", async function (evenement) {
                         lignes.push({
                             dateISO: dateISO,
                             ordre: ordre,
+                            niveau: niveau,
                             filiere: String(filiere.filiereCode ?? "").trim(),
                             amphis: texteAmphis,
                             matiere: String(cellule.matiereLibelle ?? "").trim(),
@@ -2675,9 +2678,11 @@ document.addEventListener("click", async function (evenement) {
             return;
         }
 
+        // Tri par Date, puis Créneau, puis Niveau, puis Filière
         lignes.sort((a, b) =>
             a.dateISO.localeCompare(b.dateISO) ||
             a.ordre - b.ordre ||
+            a.niveau.localeCompare(b.niveau, "fr") ||
             a.filiere.localeCompare(b.filiere, "fr")
         );
 
@@ -2691,6 +2696,7 @@ document.addEventListener("click", async function (evenement) {
 
         const lignesHTML = lignes.map(l =>
             '<tr>' +
+                '<td style="border:1px solid #94a3b8;padding:6px 8px;text-align:center;font-weight:bold;">' + echapperHTML(l.niveau) + '</td>' +
                 '<td style="border:1px solid #94a3b8;padding:6px 8px;font-weight:bold;">' + echapperHTML(l.filiere) + '</td>' +
                 '<td style="border:1px solid #94a3b8;padding:6px 8px;">' + echapperHTML(l.amphis) + '</td>' +
                 '<td style="border:1px solid #94a3b8;padding:6px 8px;">' + echapperHTML(l.matiere) + '</td>' +
@@ -2704,12 +2710,13 @@ document.addEventListener("click", async function (evenement) {
             '<head><meta charset="UTF-8"><style>br{mso-data-placement:same-cell;}td,th{border:1px solid #94a3b8;font-family:Calibri,Arial,sans-serif;}</style></head>' +
             '<body>' +
             '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;margin-bottom:12px;width:100%;">' +
-                '<tr><td colspan="5" style="font-size:14pt;font-weight:bold;background-color:#163A5F;color:#ffffff;padding:10px;text-align:center;">' + echapperHTML(titreEtablissement) + '</td></tr>' +
-                '<tr><td colspan="5" style="font-size:11pt;font-weight:bold;background-color:#eef2f6;color:#163A5F;padding:7px;text-align:center;">Année universitaire : ' + echapperHTML(annee) + ' | Semestre : ' + echapperHTML(libelleSemestre) + ' | Régime : ' + echapperHTML(libelleRegime) + ' | Session : ' + echapperHTML(libelleSession) + '</td></tr>' +
+                '<tr><td colspan="6" style="font-size:14pt;font-weight:bold;background-color:#163A5F;color:#ffffff;padding:10px;text-align:center;">' + echapperHTML(titreEtablissement) + '</td></tr>' +
+                '<tr><td colspan="6" style="font-size:11pt;font-weight:bold;background-color:#eef2f6;color:#163A5F;padding:7px;text-align:center;">Année universitaire : ' + echapperHTML(annee) + ' | Semestre : ' + echapperHTML(libelleSemestre) + ' | Régime : ' + echapperHTML(libelleRegime) + ' | Session : ' + echapperHTML(libelleSession) + '</td></tr>' +
             '</table><br/>' +
             '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;width:100%;">' +
                 '<thead>' +
                     '<tr>' +
+                        '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">NIVEAU</th>' +
                         '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">FILIÈRE</th>' +
                         '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">AMPHIS</th>' +
                         '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">Matière</th>' +
