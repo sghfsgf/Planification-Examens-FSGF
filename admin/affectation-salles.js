@@ -2740,3 +2740,27 @@ document.addEventListener("click", async function (evenement) {
         btnExport.innerHTML = texteOriginal;
     }
 });
+
+/* =====================================================
+   SYNCHRONISATION LÉGÈRE DU BOUTON EXPORT (RÉCAP)
+===================================================== */
+function synchroniserBoutonExportDonneesRecap() {
+    const btnExport = document.getElementById("btnExportDonneesExcelRecap");
+    if (!btnExport) return;
+
+    const annee    = document.getElementById("anneeRecap")?.value?.trim();
+    const semestre = document.getElementById("semestreRecap")?.value?.trim();
+    const regime   = document.getElementById("regimeRecap")?.value?.trim();
+    const session  = document.getElementById("sessionRecap")?.value?.trim();
+
+    const pret = Boolean(annee && semestre && regime && session);
+    btnExport.disabled = !pret;
+    btnExport.style.opacity = pret ? "1" : "0.55";
+    btnExport.style.cursor = pret ? "pointer" : "not-allowed";
+}
+
+document.addEventListener("change", function (e) {
+    if (["anneeRecap", "semestreRecap", "regimeRecap", "sessionRecap"].includes(e.target?.id)) {
+        setTimeout(synchroniserBoutonExportDonneesRecap, 50);
+    }
+});
