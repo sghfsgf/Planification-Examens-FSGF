@@ -33,8 +33,8 @@ if (formConnexion) {
         if (msgErreur) msgErreur.textContent = "";
 
         const saisie = String(champLogin?.value ?? "").trim();
-        // Permet de taper simplement "admin" au lieu de "admin@fsgf.local"
-        const email  = saisie.includes("@") ? saisie : `${saisie}@fsgf.local`;
+        // Permet de taper simplement "admin" au lieu de "admin@fsgf.tn"
+        const email  = saisie.includes("@") ? saisie : `${saisie}@fsgf.tn`;
         const mdp    = champMdp?.value ?? "";
 
         if (btnConnexion) {
