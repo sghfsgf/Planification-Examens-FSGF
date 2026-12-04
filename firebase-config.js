@@ -21,20 +21,15 @@ const firebaseConfig = {
 
     apiKey: "AIzaSyCdnlH_EOawvaeT-HuBvmW8W5n7VnnZzkk",
 
-    authDomain:
-        "https://firebaseapp.com",
+    authDomain: "planification-examens-fsgf" + ".firebaseapp.com",
 
-    projectId:
-        "planification-examens-fsgf",
+    projectId: "planification-examens-fsgf",
 
-    storageBucket:
-        "planification-examens-fsgf.firebasestorage.app",
+    storageBucket: "planification-examens-fsgf" + ".firebasestorage.app",
 
-    messagingSenderId:
-        "1085226735133",
+    messagingSenderId: "1085226735133",
 
-    appId:
-        "1:1085226735133:web:31033402476c50dd31d8f4"
+    appId: "1:1085226735133:web:31033402476c50dd31d8f4"
 
 };
 
@@ -43,8 +38,7 @@ const firebaseConfig = {
 // INITIALISATION FIREBASE + CACHE HORS LIGNE (IndexedDB)
 // =====================================================
 
-const app =
-    initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig);
 
 const db = initializeFirestore(app, {
     localCache: persistentLocalCache({
