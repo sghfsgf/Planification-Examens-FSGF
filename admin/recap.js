@@ -1200,23 +1200,8 @@ Promise.all([
         initialiserFiltreAnneeRecap(sourceFiltres);
 
         function actualiserRecapitulatif() {
-            afficherStatistiquesMatieres(matieres);
-            afficherRecapitulatifLocaux(calendriers, sallesDisponibles);
-        }
-
-
-
-
-    .then(([calendriers, matieres, sessionsFirestore]) => {
-
-        // Source des filtres : collection "sessions" (sinon calendriers publiés)
-        const sourceFiltres = sessionsFirestore ?? calendriers;
-
-        initialiserFiltreAnneeRecap(sourceFiltres);
-
-        function actualiserRecapitulatif() {
             afficherStatistiquesRecap(matieres);
-            afficherRecapitulatifLocaux(calendriers);
+            afficherRecapitulatifLocaux(calendriers, sallesDisponibles);
         }
 
         selectAnneeRecap.addEventListener("change", () => {
@@ -1240,6 +1225,7 @@ Promise.all([
 
             actualiserRecapitulatif();
         });
+
 
         selectSemestreRecap.addEventListener("change", () => {
             initialiserFiltreRegimeRecap(
