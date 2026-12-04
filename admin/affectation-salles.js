@@ -2388,21 +2388,22 @@ document.addEventListener("click", async function (evenement) {
                 const cleOcc = salle.code + "@@" + cr.dateISO + "|" + cr.ordre;
                 const liste = mapOccupations.get(cleOcc) || [];
 
-                if (liste.length === 0) {
+                               if (liste.length === 0) {
                     if (!salle.disponible) {
                         td.textContent = "Indisponible";
-                        td.style.color = "#64748b";
-                        td.style.backgroundColor = "#f1f5f9";
+                        td.style.setProperty("background-color", "rgb(191, 191, 191)", "important");
+                        td.style.setProperty("color", "#1e293b", "important");
                         td.style.fontStyle = "italic";
                         td.style.textAlign = "center";
                     } else {
                         creneauxLibres.push(cr.cle);
                         td.textContent = "Libre";
-                        td.style.color = "#15803d";
-                        td.style.backgroundColor = "#f0fdf4";
+                        td.style.setProperty("background-color", "#a3dbff", "important");
+                        td.style.setProperty("color", "#0f172a", "important");
                         td.style.textAlign = "center";
                     }
                 } else {
+
                     const totalEtudiants = liste.reduce((s, item) => s + item.effectif, 0);
                     const taux = capacite > 0 ? Math.round((totalEtudiants / capacite) * 100) : 0;
 
