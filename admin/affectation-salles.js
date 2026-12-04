@@ -2575,3 +2575,168 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
         bouton.disabled = false;
     }
 });
+
+/* =====================================================
+   EXPORT DONNÉES EXCEL — RÉCAPITULATIF (ADMIN)
+   Colonnes : FILIÈRE | AMPHIS | Matière | Créneau | Date
+===================================================== */
+document.addEventListener("click", async function (evenement) {
+    const btnExport = evenement.target.closest("#btnExportDonneesExcelRecap");
+    if (!btnExport) return;
+
+    const selectAnnee    = document.getElementById("anneeRecap");
+    const selectSemestre = document.getElementById("semestreRecap");
+    const selectRegime   = document.getElementById("regimeRecap");
+    const selectSession  = document.getElementById("sessionRecap");
+
+    const annee    = String(selectAnnee?.value ?? "").trim();
+    const semestre = String(selectSemestre?.value ?? "").trim();
+    const regime   = String(selectRegime?.value ?? "").trim();
+    const session  = String(selectSession?.value ?? "").trim();
+
+    if (!annee || !semestre || !regime || !session) {
+        alert("⚠️ Veuillez choisir l'Année universitaire, le Semestre, le Régime et la Session avant d'exporter.");
+        return;
+    }
+
+    const texteOriginal = btnExport.innerHTML;
+    btnExport.disabled = true;
+    btnExport.textContent = "⏳ Exportation...";
+
+    function echapperHTML(texte) {
+        return String(texte ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function formaterDateFR(dateISO) {
+        const [a, m, j] = dateISO.split("-").map(Number);
+        const d = new Date(a, m - 1, j);
+        const jours = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+        return jours[d.getDay()] + " " + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a;
+    }
+
+    try {
+        const snapshot = await getDocs(collection(db, "calendriers"));
+
+        const calendriersPublies = snapshot.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(c =>
+                c.statut === "publie" &&
+                String(c.anneeUniversitaire ?? "").trim() === annee &&
+                String(c.semestreCode ?? "").trim() === semestre &&
+                String(c.regimeCode ?? "").trim() === regime &&
+                String(c.sessionCode ?? "").trim() === session
+            );
+
+        if (calendriersPublies.length === 0) {
+            alert("Aucun calendrier publié trouvé pour cette sélection.");
+            return;
+        }
+
+        const lignes = [];
+
+        calendriersPublies.forEach(cal => {
+            const planning = cal.planning;
+            if (!planning || !Array.isArray(planning.filieres)) return;
+
+            planning.filieres.forEach(filiere => {
+                const locaux = Array.isArray(filiere.amphis) ? filiere.amphis : [];
+                const texteAmphis = locaux.length > 0
+                    ? locaux.map(code => String(code).trim()).join(" + ")
+                    : "Non affecté";
+
+                (filiere.cellules || []).forEach(cellule => {
+                    if (cellule && cellule.estOccupee === true) {
+                        const dateISO = jourCivilAffectation(cellule.date);
+                        const ordre = Number(cellule.creneauOrdre) || 0;
+                        const horaire = (cellule.heureDebutAffichage && cellule.heureFinAffichage)
+                            ? cellule.heureDebutAffichage + " - " + cellule.heureFinAffichage
+                            : "Séance " + ordre;
+
+                        lignes.push({
+                            dateISO: dateISO,
+                            ordre: ordre,
+                            filiere: String(filiere.filiereCode ?? "").trim(),
+                            amphis: texteAmphis,
+                            matiere: String(cellule.matiereLibelle ?? "").trim(),
+                            creneau: "C" + ordre + " (" + horaire + ")",
+                            dateAffichage: formaterDateFR(dateISO)
+                        });
+                    }
+                });
+            });
+        });
+
+        if (lignes.length === 0) {
+            alert("Aucune matière programmée trouvée pour cette sélection.");
+            return;
+        }
+
+        lignes.sort((a, b) =>
+            a.dateISO.localeCompare(b.dateISO) ||
+            a.ordre - b.ordre ||
+            a.filiere.localeCompare(b.filiere, "fr")
+        );
+
+        const libelleSemestre = selectSemestre?.selectedOptions?.[0]?.textContent?.trim() || semestre;
+        const libelleRegime   = selectRegime?.selectedOptions?.[0]?.textContent?.trim() || regime;
+        const libelleSession  = selectSession?.selectedOptions?.[0]?.textContent?.trim() || session;
+
+        const titreEtablissement =
+            document.querySelector("#publicCalendriers h1, #publicCalendriers h2, .titre-etablissement, header h1")?.textContent?.trim()
+            || "CALENDRIER DES EXAMENS — RÉCAPITULATIF";
+
+        const lignesHTML = lignes.map(l =>
+            '<tr>' +
+                '<td style="border:1px solid #94a3b8;padding:6px 8px;font-weight:bold;">' + echapperHTML(l.filiere) + '</td>' +
+                '<td style="border:1px solid #94a3b8;padding:6px 8px;">' + echapperHTML(l.amphis) + '</td>' +
+                '<td style="border:1px solid #94a3b8;padding:6px 8px;">' + echapperHTML(l.matiere) + '</td>' +
+                '<td style="border:1px solid #94a3b8;padding:6px 8px;text-align:center;">' + echapperHTML(l.creneau) + '</td>' +
+                '<td style="border:1px solid #94a3b8;padding:6px 8px;text-align:center;white-space:nowrap;">' + echapperHTML(l.dateAffichage) + '</td>' +
+            '</tr>'
+        ).join("");
+
+        const htmlExcel =
+            '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">' +
+            '<head><meta charset="UTF-8"><style>br{mso-data-placement:same-cell;}td,th{border:1px solid #94a3b8;font-family:Calibri,Arial,sans-serif;}</style></head>' +
+            '<body>' +
+            '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;margin-bottom:12px;width:100%;">' +
+                '<tr><td colspan="5" style="font-size:14pt;font-weight:bold;background-color:#163A5F;color:#ffffff;padding:10px;text-align:center;">' + echapperHTML(titreEtablissement) + '</td></tr>' +
+                '<tr><td colspan="5" style="font-size:11pt;font-weight:bold;background-color:#eef2f6;color:#163A5F;padding:7px;text-align:center;">Année universitaire : ' + echapperHTML(annee) + ' | Semestre : ' + echapperHTML(libelleSemestre) + ' | Régime : ' + echapperHTML(libelleRegime) + ' | Session : ' + echapperHTML(libelleSession) + '</td></tr>' +
+            '</table><br/>' +
+            '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;width:100%;">' +
+                '<thead>' +
+                    '<tr>' +
+                        '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">FILIÈRE</th>' +
+                        '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">AMPHIS</th>' +
+                        '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">Matière</th>' +
+                        '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">Créneau</th>' +
+                        '<th style="background-color:#163A5F;color:#ffffff;border:1px solid #94a3b8;padding:8px;">Date</th>' +
+                    '</tr>' +
+                '</thead>' +
+                '<tbody>' + lignesHTML + '</tbody>' +
+            '</table>' +
+            '</body></html>';
+
+        const nomFichier = ("Donnees_Recapitulatif_" + annee + "_" + semestre + "_" + regime + "_" + session).replace(/[^a-zA-Z0-9_-]+/g, "_") + ".xls";
+        const blob = new Blob(["\ufeff", htmlExcel], { type: "application/vnd.ms-excel;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const lien = document.createElement("a");
+        lien.href = url;
+        lien.download = nomFichier;
+        document.body.appendChild(lien);
+        lien.click();
+        document.body.removeChild(lien);
+        URL.revokeObjectURL(url);
+
+    } catch (erreur) {
+        console.error("Erreur Export Données Excel Récapitulatif :", erreur);
+        alert("❌ Erreur lors de l'exportation : " + erreur.message);
+    } finally {
+        btnExport.disabled = false;
+        btnExport.innerHTML = texteOriginal;
+    }
+});
