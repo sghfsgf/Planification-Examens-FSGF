@@ -6,6 +6,12 @@
 import { initializeApp } from
     "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
 
+import {
+    initializeFirestore,
+    persistentLocalCache,
+    persistentMultipleTabManager
+} from "https://gstatic.com";
+
 
 // =====================================================
 // CONFIGURATION DU PROJET FIREBASE
@@ -34,15 +40,21 @@ const firebaseConfig = {
 
 
 // =====================================================
-// INITIALISATION FIREBASE
+// INITIALISATION FIREBASE + CACHE HORS LIGNE (IndexedDB)
 // =====================================================
 
 const app =
     initializeApp(firebaseConfig);
+
+const db = initializeFirestore(app, {
+    localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+    })
+});
 
 
 // =====================================================
 // EXPORT
 // =====================================================
 
-export { app };
+export { app, db };
