@@ -2228,7 +2228,7 @@ document.addEventListener("click", async function (evenement) {
             getDocs(collection(db, "effectifs"))
         ]);
 
-        const salles = snapSalles.docs
+               const salles = snapSalles.docs
             .map(d => ({ id: d.id, ...d.data() }))
             .filter(s => s && (s.code || s.id))
             .map(s => {
@@ -2236,10 +2236,12 @@ document.addEventListener("click", async function (evenement) {
                 return {
                     code: code,
                     capacite: Number(s.capacite) || 0,
-                    categorie: determinerCategorieLocal(s, code)
+                    categorie: determinerCategorieLocal(s, code),
+                    disponible: normaliserCode(s.disponible ?? "OUI") === "OUI"
                 };
             })
             .sort((a, b) => a.code.localeCompare(b.code, "fr", { numeric: true }));
+
 
         const effectifs = snapEffectifs.docs.map(d => d.data());
 
@@ -2387,25 +2389,32 @@ document.addEventListener("click", async function (evenement) {
                 const liste = mapOccupations.get(cleOcc) || [];
 
                 if (liste.length === 0) {
-                    creneauxLibres.push(cr.cle);
-                    td.textContent = "Libre";
-                    td.style.color = "#15803d";
-                    td.style.backgroundColor = "#f0fdf4";
-                    td.style.textAlign = "center";
+                    if (!salle.disponible) {
+                        td.textContent = "Indisponible";
+                        td.style.color = "#64748b";
+                        td.style.backgroundColor = "#f1f5f9";
+                        td.style.fontStyle = "italic";
+                        td.style.textAlign = "center";
+                    } else {
+                        creneauxLibres.push(cr.cle);
+                        td.textContent = "Libre";
+                        td.style.color = "#15803d";
+                        td.style.backgroundColor = "#f0fdf4";
+                        td.style.textAlign = "center";
+                    }
                 } else {
                     const totalEtudiants = liste.reduce((s, item) => s + item.effectif, 0);
                     const taux = capacite > 0 ? Math.round((totalEtudiants / capacite) * 100) : 0;
 
-                                                          const details = liste.map(item =>
+                    const details = liste.map(item =>
                         "<div><strong>" + item.filiere + "</strong>" +
                         (item.effectif ? " (" + item.effectif + ")" : "") +
                         "<br><small style='color:#475569;'>" + item.matiere + "</small></div>"
                     ).join("<hr style='margin:3px 0;border:0;border-top:1px dashed #cbd5e1;'>");
 
-
-td.innerHTML = details +
-"" +
-totalEtudiants + "/" + capacite + " pl. (" + taux + "%)";
+                    td.innerHTML = details +
+                        "<div style='margin-top:4px;font-size:11px;font-weight:bold;'>" +
+                        totalEtudiants + "/" + capacite + " pl. (" + taux + "%)</div>";
 if (totalEtudiants > capacite) {
 td.style.setProperty("background-color", "#fecaca", "important");
 td.style.setProperty("color", "#7f1d1d", "important");
@@ -2437,12 +2446,14 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
         enteteOccupation.style.cssText = "margin-bottom: 12px; padding: 14px; background: #ffffff; border: 1px solid #d5dfea; border-radius: 8px;";
         enteteOccupation.innerHTML =
             '<h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">🏢 Détail d\'occupation par local — ' + libelleSession + ' (' + annee + ')</h3>' +
-            '<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">' +
+                '<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">' +
                 '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dcfce7; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span><strong>Libre</strong> : local disponible</span>' +
+                '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #f1f5f9; border: 1px solid #94a3b8; border-radius: 3px; display: inline-block;"></span><strong>Indisponible</strong> : local fermé / hors service</span>' +
                 '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span><strong>Occupé (&lt; 85 %)</strong> : remplissage normal</span>' +
                 '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fef08a; border: 1px solid #eab308; border-radius: 3px; display: inline-block;"></span><strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale</span>' +
                 '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fecaca; border: 2px solid #dc2626; border-radius: 3px; display: inline-block;"></span><strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée</span>' +
             '</div>' +
+
             '<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px;">' +
                 '<label style="font-weight: 600; color: #1e293b;">Type de local : ' +
                     '<select id="filtreTypeLocalOccupation" style="margin-left: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff;">' +
