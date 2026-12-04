@@ -4,7 +4,7 @@ import {
     signInWithEmailAndPassword,
     onAuthStateChanged,
     signOut
-} from "https://gstatic.com";
+} from "https://www.gstatic.com/firebasejs/12.7.0/auth-admin.js";
 
 const auth = getAuth(app);
 
