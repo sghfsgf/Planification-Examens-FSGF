@@ -2576,6 +2576,47 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
     }
 });
 
+
+/* =====================================================
+   SYNCHRONISATION DU BOUTON EXPORT DONNÉES EXCEL (RÉCAP)
+===================================================== */
+(function synchroniserBoutonExportDonneesRecap() {
+    const idsFiltres = ["anneeRecap", "semestreRecap", "regimeRecap", "sessionRecap"];
+    const btnExport = document.getElementById("btnExportDonneesExcelRecap");
+    if (!btnExport) return;
+
+    function mettreAJourEtatBouton() {
+        const tousRemplis = idsFiltres.every(id => {
+            const el = document.getElementById(id);
+            return el && !el.disabled && String(el.value ?? "").trim() !== "";
+        });
+
+        btnExport.disabled = !tousRemplis;
+        btnExport.style.opacity = tousRemplis ? "1" : "0.55";
+        btnExport.style.cursor = tousRemplis ? "pointer" : "not-allowed";
+    }
+
+    idsFiltres.forEach(id => {
+        const select = document.getElementById(id);
+        if (select) {
+            select.addEventListener("change", mettreAJourEtatBouton);
+        }
+    });
+
+    const zoneRecap = document.getElementById("zoneRecap");
+    if (zoneRecap) {
+        const observateur = new MutationObserver(mettreAJourEtatBouton);
+        observateur.observe(zoneRecap, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["disabled"]
+        });
+    }
+
+    mettreAJourEtatBouton();
+})();
+
 /* =====================================================
    EXPORT DONNÉES EXCEL — RÉCAPITULATIF (ADMIN)
    Colonnes : FILIÈRE | AMPHIS | Matière | Créneau | Date
