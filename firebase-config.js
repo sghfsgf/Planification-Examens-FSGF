@@ -10,7 +10,7 @@ import {
     initializeFirestore,
     persistentLocalCache,
     persistentMultipleTabManager
-} from "https://gstatic.com";
+}  from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
 
 
 // =====================================================
