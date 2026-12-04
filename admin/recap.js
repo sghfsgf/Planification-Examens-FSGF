@@ -22,6 +22,8 @@ const db = getFirestore(app);
 // Références aux collections
 const calendriersRef = collection(db, "calendriers");
 const matieresRef = collection(db, "matieres");
+const sallesRef = collection(db, "salles_amphis");
+
 
 // =====================================================
 // OUTILS COMMUNS
@@ -131,6 +133,30 @@ async function chargerMatieresRecap() {
         );
 
         return null;
+    }
+}
+
+
+async function chargerSallesRecap() {
+    try {
+        const resultat = await getDocs(sallesRef);
+        return resultat.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(s => s && (s.code || s.id) && normaliser(s.disponible ?? "oui") === "oui")
+            .map(s => {
+                const code = String(s.code ?? s.id).trim();
+                const typeNorm = normaliser(s.type ?? s.typeLocal ?? s.libelle ?? "");
+                const estAmphi = typeNorm.includes("amphi") || /^a\s*\d|^amphi/i.test(code);
+                return {
+                    code,
+                    capacite: Number(s.capacite) || 0,
+                    categorie: estAmphi ? "amphi" : "salle"
+                };
+            })
+            .sort((a, b) => a.code.replace(/\s+/g, "").localeCompare(b.code.replace(/\s+/g, ""), "fr", { numeric: true }));
+    } catch (erreur) {
+        console.error("❌ Erreur chargement salles_amphis :", erreur);
+        return [];
     }
 }
 
@@ -647,7 +673,7 @@ function afficherStatistiquesRecap(matieres) {
 // chaque case indique « Occupé » (avec la filière) ou « Vide ».
 // =====================================================
 
-function afficherRecapitulatifLocaux(calendriers) {
+function afficherRecapitulatifLocaux(calendriers, sallesDisponibles = []) {
     const conteneur = document.getElementById("tableauRecapLocaux");
 
     if (!conteneur) {
@@ -676,8 +702,12 @@ function afficherRecapitulatifLocaux(calendriers) {
         calendrier.statut === "publie"
     );
 
-    // Tous les locaux connus de la session + les occupations
-    const tousLesLocaux = new Set();
+    // Fusionner les locaux disponibles de Firestore et ceux utilisés dans les calendriers
+    const mapInfosSalles = new Map();
+    sallesDisponibles.forEach(s => {
+        mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
+    });
+
     const occupations = [];
 
     for (const calendrier of calendriersFiltres) {
@@ -686,12 +716,20 @@ function afficherRecapitulatifLocaux(calendriers) {
                 .map(local => String(local).trim())
                 .filter(Boolean);
 
-            locaux.forEach(local => tousLesLocaux.add(local));
+            locaux.forEach(local => {
+                const cleNorm = local.replace(/\s+/g, "");
+                if (!mapInfosSalles.has(cleNorm)) {
+                    const estAmphi = /^a\s*\d|^amphi/i.test(local);
+                    mapInfosSalles.set(cleNorm, {
+                        code: local,
+                        capacite: 0,
+                        categorie: estAmphi ? "amphi" : "salle"
+                    });
+                }
+            });
 
             for (const cellule of filiere.cellules ?? []) {
-                if (cellule.estOccupee !== true) {
-                    continue;
-                }
+                if (cellule.estOccupee !== true) continue;
 
                 occupations.push({
                     dateTri: horodatageDate(cellule.date),
@@ -714,10 +752,8 @@ function afficherRecapitulatifLocaux(calendriers) {
 
     // Colonnes : couples (date, créneau) triés chronologiquement
     const colonnesMap = new Map();
-
     for (const occupation of occupations) {
         const cle = `${occupation.date}||${occupation.creneau}`;
-
         if (!colonnesMap.has(cle)) {
             colonnesMap.set(cle, {
                 cle,
@@ -732,31 +768,68 @@ function afficherRecapitulatifLocaux(calendriers) {
         a.dateTri - b.dateTri || a.creneau.localeCompare(b.creneau)
     );
 
-    // Occupation : local -> (colonne -> ensemble de filières)
+    // Occupation : cleNormLocal -> (colonne -> ensemble de filières)
     const occupe = new Map();
-
     for (const occupation of occupations) {
         const cle = `${occupation.date}||${occupation.creneau}`;
-
         for (const local of occupation.locaux) {
-            if (!occupe.has(local)) occupe.set(local, new Map());
-
-            const parColonne = occupe.get(local);
-
+            const cleNorm = local.replace(/\s+/g, "");
+            if (!occupe.has(cleNorm)) occupe.set(cleNorm, new Map());
+            const parColonne = occupe.get(cleNorm);
             if (!parColonne.has(cle)) parColonne.set(cle, new Set());
-
             if (occupation.filiere) parColonne.get(cle).add(occupation.filiere);
         }
     }
 
-    const locauxTries = [...tousLesLocaux].sort((a, b) =>
-        a.localeCompare(b, "fr", { numeric: true })
+    const locauxTries = [...mapInfosSalles.values()].sort((a, b) =>
+        a.code.replace(/\s+/g, "").localeCompare(b.code.replace(/\s+/g, ""), "fr", { numeric: true })
     );
 
     const styleOccupe = "background:#fee2e2;color:#991b1b;font-weight:600;text-align:center;";
     const styleVide = "background:#dcfce7;color:#166534;text-align:center;";
+    const styleTotalVides = "background:#f1f5f9;color:#163A5F;font-weight:700;text-align:center;";
+
+    // Calcul du total des places et locaux vides par créneau (pour la ligne de synthèse du bas)
+    const syntheseParColonne = colonnes.map(colonne => {
+        let placesLibres = 0;
+        let nbAmphisVides = 0;
+        let nbSallesVides = 0;
+
+        locauxTries.forEach(local => {
+            const cleNorm = local.code.replace(/\s+/g, "");
+            if (!occupe.get(cleNorm)?.get(colonne.cle)) {
+                placesLibres += local.capacite;
+                if (local.categorie === "amphi") nbAmphisVides++;
+                else nbSallesVides++;
+            }
+        });
+
+        return { placesLibres, nbAmphisVides, nbSallesVides };
+    });
+
+    const optionsCreneaux = colonnes.map((col, idx) =>
+        `<option value="${idx}">${echapperHTML(col.date)} (${echapperHTML(col.creneau)})</option>`
+    ).join("");
 
     conteneur.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px;padding:10px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            <label style="font-weight:600;color:#1e293b;">
+                Type :
+                <select id="filtreTypeRecapLocaux" style="margin-left:4px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">
+                    <option value="tous">Tous (${locauxTries.length})</option>
+                    <option value="amphi">Amphis (${locauxTries.filter(l => l.categorie === "amphi").length})</option>
+                    <option value="salle">Salles (${locauxTries.filter(l => l.categorie === "salle").length})</option>
+                </select>
+            </label>
+            <label style="font-weight:600;color:#1e293b;">
+                Afficher uniquement les locaux vides le :
+                <select id="filtreCreneauVideRecapLocaux" style="margin-left:4px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">
+                    <option value="">— Tous les créneaux —</option>
+                    ${optionsCreneaux}
+                </select>
+            </label>
+        </div>
+
         <div style="overflow-x:auto">
             <table>
                 <thead>
@@ -770,33 +843,64 @@ function afficherRecapitulatifLocaux(calendriers) {
                     </tr>
                 </thead>
                 <tbody>
-                    ${locauxTries.map(local => `
-                        <tr>
-                            <td>${echapperHTML(local)}</td>
-                            ${colonnes.map(colonne => {
-                                const filieres = occupe.get(local)?.get(colonne.cle);
+                    ${locauxTries.map(local => {
+                        const cleNorm = local.code.replace(/\s+/g, "");
+                        const indexVides = [];
 
-                                if (!filieres) {
-                                    return `<td style="${styleVide}">Vide</td>`;
-                                }
+                        const cellulesHTML = colonnes.map((colonne, idx) => {
+                            const filieres = occupe.get(cleNorm)?.get(colonne.cle);
+                            if (!filieres) {
+                                indexVides.push(idx);
+                                return `<td style="${styleVide}">Vide</td>`;
+                            }
+                            return `<td style="${styleOccupe}">${echapperHTML([...filieres].join(", "))}</td>`;
+                        }).join("");
 
-                                return `<td style="${styleOccupe}">${echapperHTML([...filieres].join(", "))}</td>`;
-                            }).join("")}
-                        </tr>
-                    `).join("")}
+                        return `
+                            <tr data-categorie="${local.categorie}" data-vides="${indexVides.join(",")}">
+                                <td><strong>${echapperHTML(local.code)}</strong>${local.capacite ? ` <small style="color:#64748b;">(${local.capacite} pl.)</small>` : ""}</td>
+                                ${cellulesHTML}
+                            </tr>
+                        `;
+                    }).join("")}
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <th style="${styleTotalVides}text-align:left;">Capacité vide exploitable</th>
+                        ${syntheseParColonne.map(s => `
+                            <th style="${styleTotalVides}">
+                                ${s.placesLibres} pl.<br>
+                                <small style="font-weight:normal;">(${s.nbAmphisVides} A / ${s.nbSallesVides} S)</small>
+                            </th>
+                        `).join("")}
+                    </tr>
+                </tfoot>
             </table>
         </div>
-        <p><small>
-            <span style="background:#fee2e2;color:#991b1b;padding:2px 8px;">Occupé</span>
-            &nbsp;
-            <span style="background:#dcfce7;color:#166534;padding:2px 8px;">Vide</span>
-            — locaux issus des filières des calendriers publiés de la session.
-        </small></p>
     `;
+
+    // Filtrage dynamique sur le tableau existant
+    const selType = document.getElementById("filtreTypeRecapLocaux");
+    const selCreneauVide = document.getElementById("filtreCreneauVideRecapLocaux");
+
+    function filtrerTableauRecap() {
+        const typeVal = selType?.value || "tous";
+        const creneauVal = selCreneauVide?.value ?? "";
+
+        conteneur.querySelectorAll("tbody tr").forEach(tr => {
+            const okType = typeVal === "tous" || tr.dataset.categorie === typeVal;
+            const listeVides = tr.dataset.vides ? tr.dataset.vides.split(",") : [];
+            const okVide = creneauVal === "" || listeVides.includes(creneauVal);
+            tr.style.display = (okType && okVide) ? "" : "none";
+        });
+    }
+
+    selType?.addEventListener("change", filtrerTableauRecap);
+    selCreneauVide?.addEventListener("change", filtrerTableauRecap);
 
     actualiserBoutonsRecap(true);
 }
+
 
 // =====================================================
 // EXPORT / IMPRESSION
@@ -1082,12 +1186,27 @@ function appliquerStyleRecap() {
 // =====================================================
 
 appliquerStyleRecap();
-
 Promise.all([
     chargerCalendriersRecap(),
     chargerMatieresRecap(),
-    chargerSessionsRecap()
+    chargerSessionsRecap(),
+    chargerSallesRecap()
 ])
+    .then(([calendriers, matieres, sessionsFirestore, sallesDisponibles]) => {
+
+        // Source des filtres : collection "sessions" (sinon calendriers publiés)
+        const sourceFiltres = sessionsFirestore ?? calendriers;
+
+        initialiserFiltreAnneeRecap(sourceFiltres);
+
+        function actualiserRecapitulatif() {
+            afficherStatistiquesMatieres(matieres);
+            afficherRecapitulatifLocaux(calendriers, sallesDisponibles);
+        }
+
+
+
+
     .then(([calendriers, matieres, sessionsFirestore]) => {
 
         // Source des filtres : collection "sessions" (sinon calendriers publiés)
