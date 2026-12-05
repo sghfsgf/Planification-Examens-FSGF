@@ -90,8 +90,13 @@ function obtenirCheminData() {
 
 async function lireFichierExcel(url) {
 
+    const urlSansCache =
+        url + (url.includes("?") ? "&" : "?") + "v=" + Date.now();
+
     const reponse =
-        await fetch(url);
+        await fetch(urlSansCache, {
+            cache: "no-store"
+        });
 
 
     if (!reponse.ok) {
@@ -123,6 +128,7 @@ async function lireFichierExcel(url) {
     return classeur;
 
 }
+
 
 
 // =====================================================
