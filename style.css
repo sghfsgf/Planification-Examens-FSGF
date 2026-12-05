@@ -1,31 +1,43 @@
 /* =========================================================
    PLANIFICATION DES EXAMENS - FSGF
-   STYLE PRINCIPAL ERGONOMIQUE
+   STYLE PRINCIPAL
+========================================================= */
+
+
+/* =========================================================
+   1. VARIABLES
 ========================================================= */
 
 :root {
     --bleu-principal: #1e5a8a;
-    --bleu-fonce: #143f63;
     --bleu-clair: #eaf4fb;
     --bleu-bordure: #b8d5e8;
 
     --orange-principal: #e68a2e;
-    --orange-hover: #cf7420;
     --orange-clair: #fff4e6;
 
-    --pec-fond: rgb(252, 228, 214);
-    --examen-fond: rgb(153, 204, 255);
+    --vert: #198754;
+    --vert-clair: #e9f7ef;
 
-    --gris-fond: #f4f6f9;
+    --rouge: #c0392b;
+    --rouge-clair: #fdecea;
+
+    --gris-fond: #f5f7fa;
     --gris-bordure: #d9e0e7;
-    --gris-texte: #555555;
+    --gris-texte: #555;
 
     --blanc: #ffffff;
-    --noir: #1f2933;
+    --noir: #222;
 
-    --ombre: 0 4px 14px rgba(0, 0, 0, 0.07);
+    --ombre: 0 3px 12px rgba(0, 0, 0, 0.08);
+
     --rayon: 10px;
 }
+
+
+/* =========================================================
+   2. RESET
+========================================================= */
 
 * {
     box-sizing: border-box;
@@ -38,585 +50,1679 @@ html {
 body {
     margin: 0;
     padding: 0;
-    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+
+    font-family:
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
     font-size: 16px;
+
     line-height: 1.5;
+
     background: var(--gris-fond);
+
     color: var(--noir);
 }
 
+
 /* =========================================================
-   EN-TÊTE
+   3. EN-TÊTE
 ========================================================= */
 
 .entete {
-    background: linear-gradient(135deg, var(--bleu-principal), #2b73a8);
+    background: linear-gradient(
+        135deg,
+        var(--bleu-principal),
+        #2e78ad
+    );
+
     color: var(--blanc);
+
     text-align: center;
-    padding: 22px 15px;
+
+    padding: 25px 15px;
+
     box-shadow: var(--ombre);
 }
 
 .entete h1 {
     margin: 0;
-    font-size: clamp(20px, 3vw, 28px);
+
+    font-size: 28px;
+
     font-weight: 700;
-    letter-spacing: 0.4px;
+
+    letter-spacing: 0.5px;
 }
 
-.entete .sous-titre-fac {
-    margin: 4px 0 10px;
-    font-size: 15px;
-    opacity: 0.9;
-}
+.entete p {
+    margin: 7px 0 0;
 
-.entete .badge-annee {
-    display: inline-block;
-    margin: 0;
-    padding: 4px 14px;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: 20px;
-    font-size: 14px;
+    font-size: 16px;
+
+    opacity: 0.95;
 }
 
 /* =========================================================
-   MENU PRINCIPAL
+   4. MENU PRINCIPAL
 ========================================================= */
 
 .menu-principal {
     display: flex;
+
     justify-content: center;
+
     align-items: center;
-    gap: 10px;
-    padding: 10px 15px;
-    background: #f4a261;
-    border-bottom: 1px solid #e9c46a;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+
+    padding: 12px 15px;
+
+    /* Fond orangé clair */
+    background: #F4A261;
+
+    border-bottom: 1px solid #E9C46A;
+
     position: sticky;
+
     top: 0;
+
     z-index: 100;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 .menu-principal button {
-    border: 1px solid #e9c46a;
-    background: var(--blanc);
-    color: #9c4d00;
-    padding: 10px 18px;
-    min-height: 44px;
-    border-radius: 8px;
+    border: 1px solid #E9C46A;
+
+    /* Boutons blancs */
+    background: #FFFFFF;
+
+    /* Texte orangé foncé */
+    color: #B85C00;
+
+    padding: 10px 15px;
+
+    border-radius: 7px;
+
     font-size: 15px;
+
     font-weight: 600;
+
     cursor: pointer;
-    transition: all 0.2s ease;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
 }
 
 .menu-principal button:hover {
-    background: #fff8f0;
+    /* Orange plus soutenu au survol */
+    background: #E76F51;
+
+    color: #FFFFFF;
+
+    border-color: #E76F51;
+
     transform: translateY(-1px);
 }
 
-.menu-principal button.actif {
-    background: var(--bleu-principal);
-    color: var(--blanc);
-    border-color: var(--bleu-principal);
-    box-shadow: 0 2px 6px rgba(30, 90, 138, 0.3);
-}
-
 /* =========================================================
-   ESPACE DE TRAVAIL & CARTES
+   5. ESPACE DE TRAVAIL
 ========================================================= */
 
 .espace-travail {
-    width: min(1750px, 96%);
-    margin: 22px auto;
-    min-height: 65vh;
+    width: min(1800px, 98%);
+
+    margin: 20px auto;
+
+    min-height: 650px;
 }
+
+/* =========================================================
+   6. SECTIONS
+========================================================= */
 
 .section-app {
     display: none;
-    scroll-margin-top: 80px;
 }
 
 .section-app.active {
     display: block;
 }
 
+
+/* =========================================================
+   7. CARTES
+========================================================= */
+
 .carte {
     background: var(--blanc);
+
     border: 1px solid var(--gris-bordure);
+
     border-radius: var(--rayon);
-    padding: 22px;
-    margin-bottom: 22px;
+
+    padding: 25px;
+
+    margin-bottom: 25px;
+
     box-shadow: var(--ombre);
 }
 
 .carte h2 {
     margin-top: 0;
-    margin-bottom: 16px;
+
+    margin-bottom: 22px;
+
     color: var(--bleu-principal);
-    font-size: clamp(18px, 2.2vw, 22px);
+
+    font-size: 22px;
+
     border-bottom: 2px solid var(--orange-principal);
+
     padding-bottom: 10px;
 }
 
-/* =========================================================
-   ACCUEIL
-========================================================= */
-
-.carte-bienvenue {
-    background: linear-gradient(135deg, #ffffff, var(--bleu-clair));
-    border-top: 4px solid var(--bleu-principal);
-}
-
-.carte-bienvenue p {
-    color: #3d4f60;
-    font-size: 16px;
-    margin-bottom: 18px;
-}
-
-.btn-cta-accueil {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 12px 22px;
-    background: var(--orange-principal);
-    color: var(--blanc);
-    border: none;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 3px 10px rgba(230, 138, 46, 0.3);
-    transition: background 0.2s ease, transform 0.15s ease;
-}
-
-.btn-cta-accueil:hover {
-    background: var(--orange-hover);
-    transform: translateY(-1px);
-}
-
-.carte-sessions {
-    border-top: 4px solid var(--orange-principal);
-}
-
-.introduction-sessions {
-    color: var(--gris-texte);
-    margin-top: 0;
-    margin-bottom: 16px;
-    font-size: 15px;
-}
 
 /* =========================================================
-   FILTRES DU CALENDRIER
+   8. FORMULAIRE DE PARAMÉTRAGE
 ========================================================= */
 
-.entete-calendrier {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    border-bottom: 2px solid var(--orange-principal);
-    margin-bottom: 18px;
-    padding-bottom: 10px;
-}
-
-.entete-calendrier h2 {
-    border-bottom: none;
-    margin: 0;
-    padding: 0;
-}
-
-.indication-scroll {
-    display: none;
-    font-size: 13px;
-    color: var(--bleu-principal);
-    background: var(--bleu-clair);
-    padding: 4px 10px;
-    border-radius: 20px;
-    font-weight: 600;
-}
-
-.filtres-calendrier {
+.formulaire {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 14px;
-    align-items: end;
-    margin-bottom: 20px;
-    padding: 16px;
-    background: #f0f6fb;
-    border: 1px solid var(--bleu-bordure);
-    border-radius: 10px;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(190px, 1fr));
+
+    gap: 18px;
+
+    margin-bottom: 25px;
 }
 
-.groupe-filtre {
+.champ {
     display: flex;
+
     flex-direction: column;
-    gap: 6px;
+
+    gap: 7px;
 }
 
-.groupe-filtre label {
-    font-size: 14px;
-    font-weight: 700;
-    color: #2c4356;
+.champ label {
+    font-weight: 600;
+
+    color: #444;
 }
 
-.groupe-filtre select {
+.champ select {
     width: 100%;
-    min-height: 44px;
-    padding: 9px 12px;
-    border: 1px solid #b8cbd9;
-    border-radius: 8px;
+
+    padding: 11px 12px;
+
+    border: 1px solid var(--gris-bordure);
+
+    border-radius: 7px;
+
     background: var(--blanc);
+
     color: var(--noir);
+
     font-size: 15px;
-    cursor: pointer;
+
+    outline: none;
 }
 
-.groupe-filtre select:disabled {
-    background: #e9eef2;
-    color: #6c7a89;
-    cursor: not-allowed;
+.champ select:focus {
+    border-color: var(--bleu-principal);
+
+    box-shadow:
+        0 0 0 3px rgba(30, 90, 138, 0.12);
 }
 
-#btnAfficherCalendrier {
-    width: 100%;
-    min-height: 44px;
-    padding: 10px 18px;
-    border: none;
-    border-radius: 8px;
-    background: var(--orange-principal);
-    color: var(--blanc);
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-
-#btnAfficherCalendrier:hover {
-    background: var(--orange-hover);
-}
 
 /* =========================================================
-   TABLEAUX (SESSIONS & CALENDRIERS)
+   9. BOUTONS
+========================================================= */
+
+.actions {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    align-items: center;
+}
+
+.actions button {
+    border: 1px solid var(--gris-bordure);
+
+    background: var(--blanc);
+
+    color: #333;
+
+    padding: 10px 15px;
+
+    border-radius: 7px;
+
+    font-size: 15px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.actions button:hover {
+    background: var(--bleu-clair);
+
+    border-color: var(--bleu-bordure);
+
+    color: var(--bleu-principal);
+}
+
+.btn-principal {
+    background: var(--orange-principal) !important;
+
+    color: var(--blanc) !important;
+
+    border-color: var(--orange-principal) !important;
+
+    padding: 12px 20px !important;
+
+    font-size: 16px !important;
+}
+
+.btn-principal:hover {
+    background: #cf7420 !important;
+
+    border-color: #cf7420 !important;
+}
+
+
+/* =========================================================
+   10. TABLEAUX
 ========================================================= */
 
 .tableau-conteneur {
     width: 100%;
+
     overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+
     border: 1px solid var(--gris-bordure);
+
     border-radius: 8px;
-    background: var(--blanc);
 }
 
 table {
     width: 100%;
+
     border-collapse: collapse;
+
     background: var(--blanc);
 }
 
 th,
 td {
-    border: 1px solid #cbd5e1;
-    padding: 9px 8px;
+    border: 1px solid var(--gris-bordure);
+
+    padding: 10px;
+
     text-align: center;
+
     vertical-align: middle;
 }
 
-/* Tableau des sessions (Accueil) */
-#tableauSessions {
-    min-width: 750px;
-}
-
-#tableauSessions thead th {
+thead th {
     background: var(--bleu-principal);
+
     color: var(--blanc);
+
     font-weight: 700;
+
     white-space: nowrap;
 }
 
-#tableauSessions tbody tr:nth-child(even) {
+tbody tr:nth-child(even) {
     background: #f8fafc;
 }
 
-#tableauSessions tbody tr:hover {
+tbody tr:hover {
     background: var(--orange-clair);
 }
 
-/* Tableau du calendrier (Calendriers) */
+
+/* =========================================================
+   11. TABLEAU CALENDRIER
+========================================================= */
+
 #tableauCalendrier {
     min-width: 850px;
 }
 
-/* En-têtes Dates, Filières et Amphis */
-#tableauCalendrier thead tr:first-child th,
-#tableauCalendrier th:first-child,
-#tableauCalendrier td:first-child,
-#tableauCalendrier th:nth-child(2),
-#tableauCalendrier td:nth-child(2) {
-    background-color: var(--pec-fond);
-    color: #000000;
-    font-weight: 700;
-    font-size: 13px;
-}
-
-/* Ligne des horaires / créneaux */
-#tableauCalendrier thead tr:nth-child(2) th {
-    background-color: var(--blanc);
-    color: #000000;
-    font-weight: 700;
-    font-size: 13px;
-}
-
-/* Colonne FILIÈRE figée à gauche lors du défilement horizontal */
 #tableauCalendrier th:first-child,
 #tableauCalendrier td:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 2;
-    min-width: 115px;
-    box-shadow: 2px 0 5px rgba(0, 0, 0, 0.06);
-}
+    min-width: 110px;
 
-#tableauCalendrier thead th:first-child {
-    z-index: 3;
+    font-weight: 700;
 }
 
 #tableauCalendrier th:nth-child(2),
 #tableauCalendrier td:nth-child(2) {
+    min-width: 100px;
+}
+
+
+/* =========================================================
+   12. CELLULES D'EXAMEN
+========================================================= */
+
+.cellule-examen {
+    background: rgb(153, 204, 255);
+    color: #000000;
+    font-family: "Calibri Light", Calibri, sans-serif;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 1.25;
+    cursor: default;
+    min-width: 120px;
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.cellule-examen:hover {
+    transform: scale(1.02);
+
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.cellule-examen:active {
+    cursor: grabbing;
+}
+
+
+/* =========================================================
+   13. AIDE CALENDRIER
+========================================================= */
+
+.aide-calendrier {
+    margin: 15px 0;
+
+    padding: 10px 12px;
+
+    background: var(--bleu-clair);
+
+    border-left: 4px solid var(--bleu-principal);
+
+    border-radius: 5px;
+
+    color: #38566c;
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   14. CONTRÔLE DES CONTRAINTES
+========================================================= */
+
+.controle-ligne {
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 15px;
+
+    padding: 15px;
+
+    margin-bottom: 10px;
+
+    background: #fafafa;
+
+    border: 1px solid var(--gris-bordure);
+
+    border-radius: 7px;
+}
+
+.controle-ligne span {
+    font-weight: 600;
+}
+
+.controle-ligne strong {
+    color: var(--vert);
+
+    background: var(--vert-clair);
+
+    padding: 5px 10px;
+
+    border-radius: 20px;
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   15. SIAD
+========================================================= */
+
+#tableauSIAD {
+    min-width: 750px;
+}
+
+#tableauSIAD td {
+    font-weight: 500;
+}
+
+
+/* =========================================================
+   16. RÉCAPITULATIF
+========================================================= */
+
+.recap-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(150px, 1fr));
+
+    gap: 15px;
+
+    margin-bottom: 25px;
+}
+
+.recap-grid > div {
+    padding: 18px;
+
+    background: var(--bleu-clair);
+
+    border: 1px solid var(--bleu-bordure);
+
+    border-radius: 8px;
+
+    text-align: center;
+}
+
+.recap-grid span {
+    display: block;
+
+    color: var(--gris-texte);
+
+    font-size: 14px;
+
+    margin-bottom: 6px;
+}
+
+.recap-grid strong {
+    display: block;
+
+    color: var(--bleu-principal);
+
+    font-size: 22px;
+}
+
+
+/* =========================================================
+   17. CONTRAINTES DU RÉCAPITULATIF
+========================================================= */
+
+.recap-contraintes {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    margin-bottom: 20px;
+}
+
+.recap-contraintes span {
+    display: inline-block;
+
+    padding: 8px 14px;
+
+    background: var(--vert-clair);
+
+    color: var(--vert);
+
+    border: 1px solid #bde5cc;
+
+    border-radius: 20px;
+
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   18. STATUT FINAL
+========================================================= */
+
+.statut-final {
+    padding: 18px;
+
+    margin-bottom: 20px;
+
+    text-align: center;
+
+    background: var(--vert-clair);
+
+    border: 1px solid #bde5cc;
+
+    border-radius: 8px;
+
+    color: #315d43;
+
+    font-size: 17px;
+}
+
+.statut-final strong {
+    color: var(--vert);
+
+    margin-left: 5px;
+}
+
+
+/* =========================================================
+   19. PIED DE PAGE
+========================================================= */
+
+.pied-page {
+    text-align: center;
+
+    padding: 20px 15px;
+
+    background: var(--bleu-principal);
+
+    color: var(--blanc);
+
+    margin-top: 40px;
+}
+
+.pied-page p {
+    margin: 0;
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   20. ÉTAT FOCUS ACCESSIBLE
+========================================================= */
+
+button:focus-visible,
+select:focus-visible {
+    outline: 3px solid rgba(230, 138, 46, 0.35);
+
+    outline-offset: 2px;
+}
+/* =========================================================
+   CALENDRIERS — PRÉSENTATION DU TABLEAU
+   Couleurs conservées
+========================================================= */
+
+/* En-têtes du calendrier */
+#calendriers #tableauCalendrier thead th {
+    padding: 6px 5px;
+    font-size: 13px;
+    line-height: 1.2;
+}
+
+/* Colonnes FILIÈRE et AMPHIS */
+#calendriers #tableauCalendrier th:first-child,
+#calendriers #tableauCalendrier td:first-child {
+    font-size: 13px;
+    padding: 6px 5px;
+}
+
+/* Matières */
+#calendriers #tableauCalendrier .cellule-examen {
+    font-size: 13px;
+    line-height: 1.2;
+    padding: 6px 5px;
+}
+
+/* Cellules vides */
+#calendriers #tableauCalendrier tbody td:not(.cellule-examen) {
+    padding: 6px 5px;
+}
+
+/* Bordures légèrement plus fines visuellement */
+#calendriers #tableauCalendrier th,
+#calendriers #tableauCalendrier td {
+    border-width: 1px;
+}
+
+
+
+/* =========================================================
+   21. RESPONSIVE — TABLETTE
+========================================================= */
+
+@media (max-width: 900px) {
+
+    .entete h1 {
+        font-size: 24px;
+    }
+
+    .menu-principal {
+        justify-content: flex-start;
+
+        overflow-x: auto;
+
+        flex-wrap: nowrap;
+
+        padding: 10px;
+    }
+
+    .menu-principal button {
+        flex: 0 0 auto;
+    }
+
+    .espace-travail {
+        width: 94%;
+
+        margin-top: 18px;
+    }
+
+    .carte {
+        padding: 18px;
+    }
+
+}
+
+
+/* =========================================================
+   22. RESPONSIVE — SMARTPHONE
+========================================================= */
+
+@media (max-width: 600px) {
+
+    body {
+        font-size: 15px;
+    }
+
+
+    /* -------------------------
+       EN-TÊTE
+    ------------------------- */
+
+    .entete {
+        padding: 18px 10px;
+    }
+
+    .entete h1 {
+        font-size: 21px;
+
+        line-height: 1.3;
+    }
+
+    .entete p {
+        font-size: 14px;
+    }
+
+
+    /* -------------------------
+       MENU
+    ------------------------- */
+
+    .menu-principal {
+        justify-content: flex-start;
+
+        gap: 6px;
+
+        padding: 8px;
+
+        overflow-x: auto;
+    }
+
+    .menu-principal button {
+        padding: 9px 11px;
+
+        font-size: 13px;
+
+        white-space: nowrap;
+    }
+
+
+    /* -------------------------
+       ESPACE
+    ------------------------- */
+
+    .espace-travail {
+        width: 96%;
+
+        margin: 15px auto;
+
+        min-height: 500px;
+    }
+
+
+    /* -------------------------
+       CARTES
+    ------------------------- */
+
+    .carte {
+        padding: 15px;
+
+        border-radius: 8px;
+    }
+
+    .carte h2 {
+        font-size: 19px;
+
+        margin-bottom: 18px;
+    }
+
+
+    /* -------------------------
+       FORMULAIRE
+    ------------------------- */
+
+    .formulaire {
+        grid-template-columns: 1fr;
+
+        gap: 13px;
+    }
+
+    .champ select {
+        padding: 12px;
+
+        font-size: 16px;
+    }
+
+
+    /* -------------------------
+       ACTIONS
+    ------------------------- */
+
+    .actions {
+        display: grid;
+
+        grid-template-columns: 1fr;
+
+        width: 100%;
+    }
+
+    .actions button {
+        width: 100%;
+
+        min-height: 44px;
+
+        font-size: 15px;
+    }
+
+    .btn-principal {
+        min-height: 48px !important;
+    }
+
+
+    /* -------------------------
+       CONTRÔLE
+    ------------------------- */
+
+    .controle-ligne {
+        flex-direction: column;
+
+        align-items: flex-start;
+
+        gap: 8px;
+    }
+
+
+    /* -------------------------
+       RÉCAPITULATIF
+    ------------------------- */
+
+    .recap-grid {
+        grid-template-columns: 1fr 1fr;
+
+        gap: 10px;
+    }
+
+    .recap-grid > div {
+        padding: 13px 8px;
+    }
+
+    .recap-grid strong {
+        font-size: 19px;
+    }
+
+    .recap-contraintes {
+        justify-content: center;
+    }
+
+
+    /* -------------------------
+       TABLEAUX
+    ------------------------- */
+
+    .tableau-conteneur {
+        margin-left: -2px;
+
+        margin-right: -2px;
+
+        width: calc(100% + 4px);
+    }
+
+
+    /* -------------------------
+       PIED DE PAGE
+    ------------------------- */
+
+    .pied-page {
+        margin-top: 25px;
+
+        padding: 16px 10px;
+    }
+/* =========================================================
+   CALENDRIERS — PETITS ÉCRANS
+========================================================= */
+
+#calendriers .carte {
+    padding: 12px;
+}
+
+#calendriers .carte h2 {
+    font-size: 18px;
+    margin-bottom: 14px;
+}
+
+/* Filtres empilés sur smartphone */
+#calendriers .filtres-calendrier {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 10px;
+}
+
+#calendriers .filtres-calendrier label {
+    font-size: 13px;
+    margin-top: 2px;
+}
+
+#calendriers .filtres-calendrier select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 9px;
+    font-size: 14px;
+}
+
+/* Bouton Afficher */
+#calendriers #btnAfficherCalendrier {
+    width: 100%;
+    margin-top: 5px;
+    padding: 9px 10px;
+    font-size: 14px;
+}
+
+/* Tableau : conservation du défilement horizontal */
+#calendriers .tableau-conteneur {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Légère réduction des dimensions */
+#calendriers #tableauCalendrier th,
+#calendriers #tableauCalendrier td {
+    padding: 5px;
+    font-size: 12px;
+}
+
+#calendriers #tableauCalendrier .cellule-examen {
+    font-size: 12px;
     min-width: 95px;
 }
 
-/* Cellules des matières */
-.cellule-examen {
-    background: var(--examen-fond);
-    color: #000000;
-    font-family: "Calibri", "Segoe UI", Arial, sans-serif;
-    font-size: 13px;
-    line-height: 1.25;
-    padding: 7px 6px;
-    min-width: 115px;
+/* Boutons d'exportation */
+#calendriers .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
 }
 
+#calendriers .actions button {
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 13px;
+}
+
+   
+}
+
+
 /* =========================================================
-   BOUTONS D'ACTION (EXPORTS)
+   23. TRÈS PETIT ÉCRAN
 ========================================================= */
 
-#btnConsultationMobile,
-.aide-calendrier {
+@media (max-width: 380px) {
+
+    .entete h1 {
+        font-size: 19px;
+    }
+
+    .recap-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .menu-principal button {
+        font-size: 12px;
+
+        padding: 8px 10px;
+    }
+
+}
+
+
+/* =========================================================
+   PRÉSENTATION — CALENDRIERS PUBLICS
+   Aucun changement de logique JavaScript
+========================================================= */
+
+/* Carte Calendriers */
+#calendriers .carte {
+    padding: 20px;
+}
+
+/* Titre */
+#calendriers .carte h2 {
+    font-size: 20px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+}
+
+/* Filtres */
+#calendriers .filtres-calendrier {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-bottom: 16px;
+    padding: 12px;
+    background: var(--bleu-clair);
+    border: 1px solid var(--bleu-bordure);
+    border-radius: 8px;
+}
+
+/* Libellés des filtres */
+#calendriers .filtres-calendrier label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #444;
+}
+
+/* Listes déroulantes */
+#calendriers .filtres-calendrier select {
+    width: auto;
+    min-width: 105px;
+    padding: 8px 10px;
+    font-size: 14px;
+    border-radius: 6px;
+}
+
+/* Bouton Afficher */
+#calendriers #btnAfficherCalendrier {
+    padding: 9px 14px;
+    font-size: 14px;
+    border-radius: 6px;
+    font-weight: 600;
+}
+
+/* Tableau */
+#calendriers .tableau-conteneur {
+    border-radius: 7px;
+}
+
+/* Colonnes du calendrier */
+#calendriers #tableauCalendrier th,
+#calendriers #tableauCalendrier td {
+    padding: 7px;
+    font-size: 13px;
+}
+
+/* Matières */
+#calendriers #tableauCalendrier .cellule-examen {
+    font-size: 13px;
+    min-width: 110px;
+}
+
+/* Message d'aide :
+   le bouton smartphone reste dans le HTML
+   mais il ne sera plus affiché */
+#calendriers #btnConsultationMobile {
     display: none !important;
 }
 
-.actions {
+/* Le texte "consultation smartphone" devient inutile */
+#calendriers .aide-calendrier {
+    display: none;
+}
+
+/* Actions Excel / CSV / Impression */
+#calendriers .actions {
+    margin-top: 14px;
+    gap: 8px;
+}
+
+#calendriers .actions button {
+    padding: 8px 13px;
+    font-size: 14px;
+}
+
+
+
+/* =========================================================
+   AMÉLIORATION ERGONOMIQUE — ACCUEIL PUBLIC
+   ========================================================= */
+
+/* Espacement général */
+#accueil,
+#calendriers {
+    scroll-margin-top: 90px;
+}
+
+#accueil .carte:first-child {
+    padding: 30px;
+    background: linear-gradient(135deg, #ffffff, #eaf4fb);
+    border-top: 4px solid var(--bleu-principal);
+}
+
+#accueil .carte:first-child h2 {
+    font-size: clamp(21px, 2.5vw, 28px);
+    line-height: 1.3;
+}
+
+#accueil .carte:first-child p {
+    max-width: 760px;
+    color: #455565;
+    font-size: 16px;
+}
+
+/* Carte des sessions */
+#accueil .carte-sessions {
+    border-top: 4px solid var(--orange-principal);
+}
+
+#accueil .introduction-sessions {
+    color: var(--gris-texte);
+    margin-bottom: 18px;
+}
+
+/* Tableau des sessions plus lisible */
+#tableauSessions {
+    min-width: 800px;
+}
+
+#tableauSessions th {
+    padding: 12px 10px;
+    line-height: 1.4;
+}
+
+#tableauSessions td {
+    padding: 11px 10px;
+    line-height: 1.4;
+}
+
+/* Filtres : disposition organisée sur ordinateur */
+#calendriers .filtres-calendrier {
+    display: grid;
+    grid-template-columns: auto minmax(100px, 1fr)
+                           auto minmax(100px, 1fr);
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 18px;
+    background: #f0f6fb;
+    border: 1px solid var(--bleu-bordure);
+    border-radius: 10px;
+}
+
+#calendriers .filtres-calendrier label {
+    font-weight: 600;
+    color: #33485b;
+}
+
+#calendriers .filtres-calendrier select {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 10px;
+    border: 1px solid #b8cbd9;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #222222;
+}
+
+#calendriers .filtres-calendrier select:focus-visible {
+    outline: 3px solid rgba(30, 90, 138, 0.2);
+    border-color: var(--bleu-principal);
+}
+
+/* Bouton principal : afficher le calendrier */
+#calendriers #btnAfficherCalendrier {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 7px;
+    background: var(--orange-principal);
+    color: #ffffff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#calendriers #btnAfficherCalendrier:hover {
+    background: #cf7420;
+}
+
+/* Actions du calendrier */
+#calendriers .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 18px;
 }
 
-.actions button {
-    min-height: 44px;
-    padding: 10px 16px;
-    border: 1px solid var(--gris-bordure);
-    border-radius: 8px;
-    background: var(--blanc);
-    color: #2c3e50;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
+#calendriers .actions button {
+    min-height: 42px;
+    padding: 10px 15px;
+    border-radius: 7px;
 }
 
-.actions button:hover {
-    background: var(--bleu-clair);
-    border-color: var(--bleu-bordure);
-    color: var(--bleu-principal);
+/* Smartphone et tablette */
+@media (max-width: 700px) {
+    #accueil .carte:first-child {
+        padding: 20px;
+    }
+
+    #calendriers .filtres-calendrier {
+        grid-template-columns: 1fr;
+        gap: 7px;
+        padding: 13px;
+    }
+
+    #calendriers #btnAfficherCalendrier {
+        width: 100%;
+        justify-self: stretch;
+        margin-top: 10px;
+    }
+
+    #tableauSessions {
+        min-width: 800px;
+    }
 }
 
-#btnImprimerCalendrier {
+/* =========================================================
+   CALENDRIERS PUBLICS — UTILISATION DE LA LARGEUR
+   Ajustement ciblé : aucune modification JavaScript
+========================================================= */
+
+/* Utiliser toute la largeur disponible dans la zone de travail */
+#calendriers {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+/* Réduire les marges intérieures de la carte Calendriers */
+#calendriers .carte {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    padding: 18px;
+}
+
+/* Le tableau occupe toute la largeur de sa carte */
+#calendriers .tableau-conteneur {
+    display: block;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Le tableau s'adapte à l'espace disponible.
+   Le défilement horizontal reste possible si nécessaire. */
+#calendriers #tableauCalendrier {
+    width: 100%;
+    max-width: none;
+}
+
+/* Filtres : utiliser la largeur disponible */
+#calendriers .filtres-calendrier {
+    width: 100%;
+}
+
+/* Actions : garder les boutons sur une même ligne
+   lorsque l'espace disponible le permet */
+#calendriers .actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Ordre d'affichage des boutons :
+   les boutons d'export avant Imprimer */
+#calendriers #btnImprimerCalendrier {
     order: 10;
 }
 
+/* Sur les petits écrans, conserver une carte compacte */
+@media (max-width: 600px) {
+
+    #calendriers .carte {
+        padding: 12px;
+    }
+
+    #calendriers .tableau-conteneur {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    #calendriers .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+    }
+
+    #calendriers .actions button {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
 /* =========================================================
-   PIED DE PAGE & ACCESSIBILITÉ
+   24. IMPRESSION / PDF — CALENDRIER PUBLIC (A3 PAYSAGE)
 ========================================================= */
 
-.pied-page {
-    text-align: center;
-    padding: 20px 15px;
-    background: var(--bleu-principal);
-    color: var(--blanc);
-    margin-top: 40px;
-    font-size: 14px;
-}
-
-.pied-page p {
-    margin: 0;
-}
-
-button:focus-visible,
-select:focus-visible {
-    outline: 3px solid rgba(230, 138, 46, 0.45);
-    outline-offset: 2px;
-}
-
-/* =========================================================
-   RESPONSIVE — SMARTPHONE & TABLETTE
-========================================================= */
-@media (max-width: 768px) {
-.espace-travail {
-width: 96%;
-margin: 14px auto;
-}
-.carte {
-padding: 14px;
-}
-.indication-scroll {
-display: inline-block;
-}
-.filtres-calendrier {
-grid-template-columns: 1fr;
-gap: 10px;
-padding: 12px;
-}
-.groupe-filtre select {
-font-size: 16px; /* Évite le zoom automatique sur iPhone */
-}
-.btn-cta-accueil {
-width: 100%;
-}
-.actions {
-display: grid;
-grid-template-columns: 1fr 1fr;
-gap: 8px;
-}
-.actions button {
-width: 100%;
-padding: 10px 8px;
-font-size: 13px;
-}
-#btnImprimerCalendrier {
-grid-column: 1 / -1;
-}
-}
-/* =========================================================
-IMPRESSION / PDF — CALENDRIER PUBLIC (A3 PAYSAGE)
-========================================================= */
 @page {
-size: A3 landscape;
-margin: 8mm;
+    size: A3 landscape;
+    margin: 8mm;
 }
+
 @media print {
-.menu-principal,
-.pied-page,
-.entete,
-#accueil,
-.aide-calendrier,
-.indication-scroll,
-#calendriers .filtres-calendrier,
-#calendriers .actions,
-button {
-display: none !important;
+
+    /* ----- Masquer tout ce qui n'est pas le calendrier ----- */
+    .menu-principal,
+    .pied-page,
+    .entete,
+    #accueil,
+    .aide-calendrier,
+    #calendriers .filtres-calendrier,
+    #calendriers .actions,
+    #calendriers button,
+    button {
+        display: none !important;
+    }
+
+    html,
+    body {
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Afficher uniquement la zone calendriers */
+    body * {
+        visibility: hidden;
+    }
+
+    #calendriers,
+    #calendriers * {
+        visibility: visible;
+    }
+
+    #calendriers {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+    }
+
+    main,
+    .espace-travail,
+    #calendriers .carte {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+    }
+
+    /* Titre */
+    #calendriers .carte h2 {
+        display: block !important;
+        visibility: visible !important;
+        text-align: center;
+        color: #000000 !important;
+        font-size: 14pt !important;
+        font-weight: 700 !important;
+        margin: 0 0 4mm 0 !important;
+        padding: 0 0 2mm 0 !important;
+        border: none !important;
+        border-bottom: 1px solid #000000 !important;
+        background: transparent !important;
+    }
+
+    /* Conteneur tableau */
+    #calendriers .tableau-conteneur {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        border: none !important;
+    }
+
+    /* Tableau : occupe toute la page, colonnes régulières */
+    #calendriers #tableauCalendrier {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        border-collapse: collapse !important;
+        table-layout: fixed !important;
+        page-break-inside: auto;
+        break-inside: auto;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Répéter les en-têtes sur chaque page PDF */
+    #calendriers #tableauCalendrier thead {
+        display: table-header-group !important;
+    }
+
+    #calendriers #tableauCalendrier tbody {
+        display: table-row-group !important;
+    }
+
+    /* Ne pas couper une ligne de filière au milieu */
+    #calendriers #tableauCalendrier tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        height: auto !important;
+    }
+
+    /* Cellules générales */
+    #calendriers #tableauCalendrier th,
+    #calendriers #tableauCalendrier td {
+        border: 0.6pt solid #000000 !important;
+        padding: 2px 3px !important;
+        text-align: center !important;
+        vertical-align: middle !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+        line-height: 1.15 !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: auto !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Largeurs : FILIÈRE + AMPHIS un peu plus larges, créneaux égaux */
+    #calendriers #tableauCalendrier th:first-child,
+    #calendriers #tableauCalendrier td:first-child {
+        width: 9% !important;
+        font-size: 7.5pt !important;
+        font-weight: 700 !important;
+        background-color: rgb(252, 228, 214) !important;
+    }
+
+    #calendriers #tableauCalendrier th:nth-child(2),
+    #calendriers #tableauCalendrier td:nth-child(2) {
+        width: 8% !important;
+        font-size: 7pt !important;
+        font-weight: 700 !important;
+        background-color: rgb(252, 228, 214) !important;
+    }
+
+    /* En-têtes (dates + créneaux) */
+    #calendriers #tableauCalendrier thead th {
+        font-size: 7pt !important;
+        font-weight: 700 !important;
+        background-color: rgb(252, 228, 214) !important;
+        color: #000000 !important;
+    }
+
+    /* Ligne des horaires : fond blanc pour distinguer */
+    #calendriers #tableauCalendrier thead tr:nth-child(2) th {
+        background-color: #ffffff !important;
+        font-size: 6.5pt !important;
+        font-weight: 600 !important;
+    }
+
+    /* Matières */
+    #calendriers #tableauCalendrier .cellule-examen {
+        background: rgb(153, 204, 255) !important;
+        color: #000000 !important;
+        font-family: "Calibri", "Segoe UI", Arial, sans-serif !important;
+        font-size: var(--taille-impression-calendrier, 7.5pt) !important;
+        font-weight: 400 !important;
+        line-height: 1.15 !important;
+        padding: 2px 3px !important;
+        writing-mode: horizontal-tb !important;
+        transform: none !important;
+        white-space: normal !important;
+        overflow-wrap: break-word !important;
+        word-break: normal !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Cellules vides */
+    #calendriers #tableauCalendrier tbody td:not(.cellule-examen):not(:first-child):not(:nth-child(2)) {
+        background: #ffffff !important;
+    }
+
+    /* Éviter les sauts de page juste après le titre */
+    #calendriers .carte h2 {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
 }
-html,
-body {
-width: 100% !important;
-margin: 0 !important;
-padding: 0 !important;
-background: #ffffff !important;
-color: #000000 !important;
--webkit-print-color-adjust: exact !important;
-print-color-adjust: exact !important;
-}
-body * {
-visibility: hidden;
-}
-#calendriers,
-#calendriers * {
-visibility: visible;
-}
-#calendriers {
-display: block !important;
-position: absolute;
-left: 0;
-top: 0;
-width: 100% !important;
-}
-main,
-.espace-travail,
-#calendriers .carte {
-width: 100% !important;
-max-width: 100% !important;
-margin: 0 !important;
-padding: 0 !important;
-border: none !important;
-box-shadow: none !important;
-}
-.entete-calendrier {
-display: block !important;
-text-align: center;
-border-bottom: 1px solid #000000 !important;
-margin-bottom: 4mm !important;
-padding-bottom: 2mm !important;
-}
-#calendriers .carte h2 {
-font-size: 14pt !important;
-color: #000000 !important;
-}
-#calendriers .tableau-conteneur {
-overflow: visible !important;
-border: none !important;
-}
-#tableauCalendrier {
-width: 100% !important;
-min-width: 0 !important;
-table-layout: fixed !important;
-border-collapse: collapse !important;
-}
-#tableauCalendrier thead {
-display: table-header-group !important;
-}
-#tableauCalendrier tr {
-page-break-inside: avoid !important;
-break-inside: avoid !important;
-}
-#tableauCalendrier th,
-#tableauCalendrier td {
-position: static !important;
-box-shadow: none !important;
-border: 0.6pt solid #000000 !important;
-padding: 2px 3px !important;
-white-space: normal !important;
-overflow-wrap: break-word !important;
-line-height: 1.15 !important;
-}
+
+/* =====================================================
+   EN-TÊTES ET COLONNES DU CALENDRIER
+   ===================================================== */
+
+/* FILIÈRE : en-tête + colonne entière */
 #tableauCalendrier th:first-child,
 #tableauCalendrier td:first-child {
-width: 9% !important;
-font-size: 7.5pt !important;
-background-color: rgb(252, 228, 214) !important;
+    background-color: rgb(252, 228, 214) !important;
+    color: #000000 !important;
+
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 3px;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
 }
+
+/* AMPHIS : en-tête uniquement */
+#tableauCalendrier thead th:nth-child(2) {
+    background-color: rgb(252, 228, 214) !important;
+    color: #000000 !important;
+
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 3px;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+
+/* DATES : première ligne */
+#tableauCalendrier thead tr:first-child th {
+    background-color: rgb(252, 228, 214) !important;
+    color: #000000 !important;
+
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 3px;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+
+
+/* =====================================================
+   CRÉNEAUX : SANS COULEUR
+   ===================================================== */
+
+#tableauCalendrier thead tr:nth-child(2) th {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 3px;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+
+/* FILIÈRE et AMPHIS */
+#tableauCalendrier thead th:first-child,
+#tableauCalendrier thead th:nth-child(2) {
+    background-color: rgb(252, 228, 214) !important;
+}
+
+   /* FILIÈRE et AMPHIS */
+#tableauCalendrier th:first-child,
+#tableauCalendrier td:first-child,
 #tableauCalendrier th:nth-child(2),
 #tableauCalendrier td:nth-child(2) {
-width: 8% !important;
-font-size: 7pt !important;
-background-color: rgb(252, 228, 214) !important;
+    background: rgb(252, 228, 214) !important;
+    color: #000000 !important;
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 3px;
 }
-#tableauCalendrier thead th {
-font-size: 7pt !important;
-background-color: rgb(252, 228, 214) !important;
-}
-#tableauCalendrier thead tr:nth-child(2) th {
-background-color: #ffffff !important;
-font-size: 6.5pt !important;
-}
+
+
+/* MATIÈRES */
 #tableauCalendrier .cellule-examen {
-background: rgb(153, 204, 255) !important;
-font-size: var(--taille-impression-calendrier, 7.5pt) !important;
+    background: rgb(153, 204, 255) !important;
+    color: #000000 !important;
+
+    font-family: "Calibri Light", Calibri, sans-serif !important;
+    font-size: var(--taille-impression-calendrier, 8px) !important;
+    font-weight: 400 !important;
+    line-height: 1.2 !important;
+
+    padding: 3px !important;
+    height: auto !important;
+
+    /* Texte horizontal */
+    writing-mode: horizontal-tb !important;
+    transform: none !important;
+
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
 }
+ 
+/* Cellules vides */
+#tableauCalendrier tbody td:not(.cellule-examen):not(:first-child):not(:nth-child(2)) {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+/* Réduire les en-têtes et les noms des filières à l'impression */
+#tableauCalendrier thead th {
+    font-size: 7pt !important;
+    line-height: 1 !important;
+    padding: 2px !important;
+}
+
+#tableauCalendrier th:first-child,
+#tableauCalendrier td:first-child {
+    font-size: 7pt !important;
+    line-height: 1 !important;
+    padding: 2px !important;
+}
+
+  
+
+/* =====================================================
+   BORDURES DE TOUTES LES CELLULES DU CALENDRIER
+   ===================================================== */
+
+#tableauCalendrier {
+    border-collapse: collapse !important;
+    border: 1px solid #000000 !important;
+
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
+
+#tableauCalendrier th,
+#tableauCalendrier td {
+    border: 1px solid #000000 !important;
+}
+
+
+/* =====================================================
+   PAGINATION DU CALENDRIER PUBLIC
+   ===================================================== */
+
+#tableauCalendrier {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+    break-inside: auto;
+}
+
+/* Répéter les en-têtes sur les pages suivantes */
+#tableauCalendrier thead {
+    display: table-header-group;
+}
+
+/* Éviter de couper les lignes entre deux pages */
+#tableauCalendrier tr {
+    height: auto !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+  
 }
 
 
