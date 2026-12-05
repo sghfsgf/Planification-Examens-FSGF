@@ -125,9 +125,71 @@ function initialiserCalendriersPublics() {
         mettreAJourSessions();
     }
 
+       function formaterDateSession(valeur) {
+        if (!valeur) return "";
+        if (typeof valeur.toDate === "function") {
+            return valeur.toDate().toLocaleDateString("fr-FR");
+        }
+        if (typeof valeur === "string" && /^\d{4}-\d{2}-\d{2}/.test(valeur)) {
+            const [annee, mois, jour] = valeur.substring(0, 10).split("-");
+            return `${jour}/${mois}/${annee}`;
+        }
+        return String(valeur);
+    }
+
+    function afficherSessionsAccueilFirestore(listeSessions) {
+        const corpsTableau = document.getElementById("corpsTableauSessions");
+        if (!corpsTableau) return;
+
+        corpsTableau.innerHTML = "";
+
+        if (!Array.isArray(listeSessions) || listeSessions.length === 0) {
+            corpsTableau.innerHTML = `
+                <tr>
+                    <td colspan="7">Aucune session programmée pour le moment.</td>
+                </tr>
+            `;
+            return;
+        }
+
+        const sessionsTriees = [...listeSessions].sort((a, b) => {
+            return (b.anneeUniversitaire || "").localeCompare(a.anneeUniversitaire || "") ||
+                   (a.semestreCode || "").localeCompare(b.semestreCode || "") ||
+                   (a.regimeCode || "").localeCompare(b.regimeCode || "");
+        });
+
+        sessionsTriees.forEach(session => {
+            const ligne = document.createElement("tr");
+            const dateDebut = session.dateDebutAffichage || formaterDateSession(session.dateDebut);
+            const dateFin = session.dateFinAffichage || formaterDateSession(session.dateFin);
+
+            ligne.innerHTML = `
+                <td>${session.anneeUniversitaire || ""}</td>
+                <td>${session.semestreCode || ""}</td>
+                <td>${session.regimeCode || ""}</td>
+                <td>${session.sessionCode || ""}</td>
+                <td>${session.sessionLibelle || ""}</td>
+                <td>${dateDebut}</td>
+                <td>${dateFin}</td>
+            `;
+            corpsTableau.appendChild(ligne);
+        });
+    }
+
     selectSession.disabled = true;
     afficherMessage("Chargement des sessions depuis Firestore…");
+
     onSnapshot(collection(db, "sessions"), snapshot => {
+        sessionsFirestore = snapshot.docs.map(doc => doc.data()).filter(session =>
+            ["anneeUniversitaire", "semestreCode", "regimeCode", "sessionCode"]
+                .every(champ => typeof session[champ] === "string" && session[champ].trim() !== ""));
+        sessionsPretes = true;
+        erreurSessions = false;
+
+        afficherSessionsAccueilFirestore(sessionsFirestore);
+        mettreAJourRegimes();
+    }, erreur => {
+
         sessionsFirestore = snapshot.docs.map(doc => doc.data()).filter(session =>
             ["anneeUniversitaire", "semestreCode", "regimeCode", "sessionCode"]
                 .every(champ => typeof session[champ] === "string" && session[champ].trim() !== ""));
