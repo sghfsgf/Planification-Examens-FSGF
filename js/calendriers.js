@@ -127,16 +127,30 @@ function initialiserCalendriersPublics() {
 
        function formaterDateSession(valeur) {
         if (!valeur) return "";
+
+        // 1. Cas d'un Timestamp Firestore
         if (typeof valeur.toDate === "function") {
             return valeur.toDate().toLocaleDateString("fr-FR");
         }
+
+        // 2. Cas d'un numéro de série Excel (ex: 46391 -> 04/01/2027)
+        const numeroExcel = Number(valeur);
+        if (!Number.isNaN(numeroExcel) && numeroExcel > 20000) {
+            const dateUTC = new Date(Math.round((numeroExcel - 25569) * 86400 * 1000));
+            const jour = String(dateUTC.getUTCDate()).padStart(2, "0");
+            const mois = String(dateUTC.getUTCMonth() + 1).padStart(2, "0");
+            const annee = dateUTC.getUTCFullYear();
+            return `${jour}/${mois}/${annee}`;
+        }
+
+        // 3. Cas d'une chaîne ISO (ex: "2027-01-04")
         if (typeof valeur === "string" && /^\d{4}-\d{2}-\d{2}/.test(valeur)) {
             const [annee, mois, jour] = valeur.substring(0, 10).split("-");
             return `${jour}/${mois}/${annee}`;
         }
+
         return String(valeur);
     }
-
     function afficherSessionsAccueilFirestore(listeSessions) {
         const corpsTableau = document.getElementById("corpsTableauSessions");
         if (!corpsTableau) return;
