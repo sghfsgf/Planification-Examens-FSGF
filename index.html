@@ -2,289 +2,138 @@
 <html lang="fr">
 
 <head>
-
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <title>Planification des examens – FSGF</title>
 
-    <title>Planification des examens</title>
-
-    <link
-        rel="stylesheet"
-        href="style.css"
-    >
-
+    <link rel="stylesheet" href="style.css">
 </head>
-
 
 <body>
 
-    <!-- =====================================================
-         EN-TÊTE
-    ====================================================== -->
-
+    <!-- ============================
+         EN-TÊTE MODERNISÉ
+    ============================= -->
     <header class="entete">
-
-        <h1>
-            PLANIFICATION DES EXAMENS
-        </h1>
-
-        <p>
-            Année universitaire :
-           <span id="anneeAffichee"></span>
-        </p>
-
+        <div class="entete-contenu">
+            <h1>Planification des Examens</h1>
+            <p>Année universitaire : <span id="anneeAffichee"></span></p>
+        </div>
     </header>
 
-
-    <!-- =====================================================
-         MENU PRINCIPAL — SITE PUBLIC
-    ====================================================== -->
-
+    <!-- ============================
+         MENU PRINCIPAL
+    ============================= -->
     <nav class="menu-principal">
-
-        <button
-            type="button"
-            data-section="accueil"
-        >
-            🏠 Accueil
-        </button>
-
-
-        <button
-            type="button"
-            data-section="calendriers"
-        >
-            📅 Calendriers
-        </button>
-
+        <button type="button" data-section="accueil">🏠 Accueil</button>
+        <button type="button" data-section="calendriers">📅 Calendriers</button>
     </nav>
 
-
-    <!-- =====================================================
+    <!-- ============================
          ESPACE DE TRAVAIL
-    ====================================================== -->
-
+    ============================= -->
     <main class="espace-travail">
 
-
-        <!-- =================================================
+        <!-- ============================
              ACCUEIL
-        ================================================== -->
-<section
-    id="accueil"
-    class="section-app active"
->
+        ============================= -->
+        <section id="accueil" class="section-app active">
 
-    <div class="carte">
+            <div class="carte">
+                <h2>Bienvenue</h2>
+                <p>Consultez les calendriers d'examens par niveau et par filière.</p>
+            </div>
 
-        <h2>
-            PLANIFICATION DES EXAMENS
-        </h2>
+            <div class="carte carte-sessions">
+                <h2>📅 Sessions d'examens</h2>
+                <p class="introduction-sessions">
+                    Calendrier des différentes sessions de l'année universitaire.
+                </p>
 
-        <p>
-            Bienvenue sur le site de consultation
-            des calendriers d'examens.
-        </p>
+                <div class="tableau-sessions-conteneur">
+                    <table id="tableauSessions">
+                        <thead>
+                            <tr>
+                                <th>Année universitaire</th>
+                                <th>Semestre</th>
+                                <th>Régime</th>
+                                <th>Session</th>
+                                <th>Intitulé</th>
+                                <th>Date début</th>
+                                <th>Date fin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corpsTableauSessions"></tbody>
+                    </table>
+                </div>
+            </div>
 
-        <p>
-            Consultez les calendriers par niveau
-            et par filière.
-        </p>
+        </section>
 
-    </div>
-
-
-    <!-- =================================================
-         SESSIONS D'EXAMENS
-    ================================================== -->
-
-    <div class="carte carte-sessions">
-
-        <h2>
-            📅 Sessions d'examens
-        </h2>
-
-        <p class="introduction-sessions">
-            Calendrier des différentes sessions
-            de l'année universitaire.
-        </p>
-
-
-        <div class="tableau-sessions-conteneur">
-
-            <table id="tableauSessions">
-
-                <thead>
-                    <tr>
-                        <th>Année universitaire</th>
-                        <th>Semestre</th>
-                        <th>Régime</th>
-                        <th>Session</th>
-                        <th>Intitulé</th>
-                        <th>Date début</th>
-                        <th>Date fin</th>
-                    </tr>
-                </thead>
-
-                <tbody id="corpsTableauSessions">
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-        <!-- =================================================
+        <!-- ============================
              CALENDRIERS
-        ================================================== -->
-
-        <section
-            id="calendriers"
-            class="section-app"
-        >
+        ============================= -->
+        <section id="calendriers" class="section-app">
 
             <div class="carte">
 
                 <h2>
-                    CALENDRIER
-                    <span id="niveauCalendrier">
-                        L1
-                    </span>
+                    Calendrier – <span id="niveauCalendrier">L1</span>
                 </h2>
 
-   <div class="filtres-calendrier">
+                <!-- Filtres -->
+                <div class="filtres-calendrier">
 
-    <!-- NIVEAU -->
-    <label for="selectNiveau">
-        Niveau :
-    </label>
+                    <label for="selectNiveau">Niveau :</label>
+                    <select id="selectNiveau">
+                        <option value="L1">L1</option>
+                        <option value="L2">L2</option>
+                        <option value="L3">L3</option>
+                        <option value="MP">MP</option>
+                        <option value="MR">MR</option>
+                    </select>
 
-    <select id="selectNiveau">
-        <option value="L1">L1</option>
-        <option value="L2">L2</option>
-        <option value="L3">L3</option>
-        <option value="MP">MP</option>
-        <option value="MR">MR</option>
-    </select>
+                    <label for="selectSemestre">Semestre :</label>
+                    <select id="selectSemestre">
+                        <option value="S1">S1</option>
+                        <option value="S2">S2</option>
+                    </select>
 
+                    <label for="selectRegime">Régime :</label>
+                    <select id="selectRegime" disabled>
+                        <option value="">Chargement des régimes...</option>
+                    </select>
 
-    <!-- SEMESTRE -->
-    <label for="selectSemestre">
-        Semestre :
-    </label>
+                    <label for="selectSession">Session :</label>
+                    <select id="selectSession">
+                        <option value="DS_S1">DS S1</option>
+                    </select>
 
-    <select id="selectSemestre">
-        <option value="S1">S1</option>
-        <option value="S2">S2</option>
-    </select>
-
-
-    <!-- RÉGIME -->
-<label for="selectRegime">
-    Régime :
-</label>
-
-<select id="selectRegime" disabled>
-    <option value="">Chargement des régimes...</option>
-</select>
-
-
-    <!-- SESSION -->
-    <label for="selectSession">
-        Session :
-    </label>
-
-    <select id="selectSession">
-        <option value="DS_S1">DS S1</option>
-    </select>
-
-
-    <!-- AFFICHER -->
-    <button
-        type="button"
-        id="btnAfficherCalendrier"
-    >
-        📅 Afficher le calendrier
-    </button>
-
-</div>
-
-                <!-- -----------------------------------------
-                     TABLEAU DU CALENDRIER
-                     
-                     Le contenu est construit par
-                     calendriers.js
-                ------------------------------------------ -->
-
-                <div class="tableau-conteneur">
-
-                    <table id="tableauCalendrier">
-
-                        <thead>
-                        </thead>
-
-                        <tbody>
-                        </tbody>
-
-                    </table>
-
+                    <button type="button" id="btnAfficherCalendrier">
+                        📅 Afficher le calendrier
+                    </button>
                 </div>
 
+                <!-- Tableau -->
+                <div class="tableau-conteneur">
+                    <table id="tableauCalendrier">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
 
-                <!-- -----------------------------------------
-                     CONSULTATION MOBILE
-                ------------------------------------------ -->
-
+                <!-- Aide -->
                 <p class="aide-calendrier">
-
-                    📱 La consultation est adaptée
-                    aux smartphones.
-
+                    📱 Consultation adaptée aux smartphones.
                 </p>
 
-
-                <!-- -----------------------------------------
-                     ACTIONS PUBLIQUES
-                ------------------------------------------ -->
-
+                <!-- Actions -->
                 <div class="actions">
-
-                    <button
-                        type="button"
-                        id="btnConsultationMobile"
-                    >
-                        📱 Consultation smartphone
-                    </button>
-
-
-                    <button
-                        type="button"
-                        id="btnImprimerCalendrier"
-                    >
-                        🖨️ Imprimer
-                    </button>
-
-
-                    <button
-                        type="button"
-                        id="btnExportExcel"
-                    >
-                        📥 Excel
-                    </button>
-
-
-                    <button type="button" id="btnExporterPDFCalendrier">
-                          📄 Exporter PDF
-                      </button>
-
+                    <button type="button" id="btnConsultationMobile">📱 Consultation smartphone</button>
+                    <button type="button" id="btnImprimerCalendrier">🖨️ Imprimer</button>
+                    <button type="button" id="btnExportExcel">📥 Excel</button>
+                    <button type="button" id="btnExporterPDFCalendrier">📄 Exporter PDF</button>
                 </div>
 
             </div>
@@ -293,91 +142,41 @@
 
     </main>
 
-
-    <!-- =====================================================
+    <!-- ============================
          PIED DE PAGE
-    ====================================================== -->
-
+    ============================= -->
     <footer class="pied-page">
-
-        <p>
-            Planification des examens —
-            Faculté des Sciences de Gafsa
-        </p>
-
+        <p>Planification des examens — Faculté des Sciences de Gafsa</p>
     </footer>
 
+    <!-- ============================
+         SCRIPTS
+    ============================= -->
 
-    <!-- =====================================================
-         BIBLIOTHÈQUE SHEETJS
-         
-         Permet de lire les fichiers Excel
-         directement dans le navigateur.
-    ====================================================== -->
-
-   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-
-    <!-- =====================================================
-         DONNÉES EXCEL
-    ====================================================== -->
-
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <script src="js/data.js"></script>
 
+    <script type="module" src="firebase-config.js"></script>
 
-<!-- =====================================================
-     FIREBASE
-====================================================== -->
+    <script src="https://cloudflare.com"></script>
 
-<script
-    type="module"
-    src="firebase-config.js">
-</script>
-
-<!-- =====================================================
-     BIBLIOTHÈQUE EXCELJS (EXPORT OFFICIEL SSE-ENR-01)
-====================================================== -->
-
-<script src="https://cloudflare.com"></script>
-
-<!-- =====================================================
-     CALENDRIERS
-     
-     Construction dynamique du tableau
-====================================================== -->
-
-<script
-    type="module"
-    src="js/calendriers.js">
-</script>
-
-    <!-- =====================================================
-         APPLICATION PRINCIPALE
-    ====================================================== -->
-
+    <script type="module" src="js/calendriers.js"></script>
     <script src="js/app.js"></script>
 
-
-
+    <!-- Année universitaire -->
     <script>
-    const aujourdHui = new Date();
+        const aujourdHui = new Date();
+        let anneeDebut = aujourdHui.getFullYear();
 
-    let anneeDebut = aujourdHui.getFullYear();
+        const dateChangement = new Date(aujourdHui.getFullYear(), 8, 10);
 
-    // L'année universitaire change le 10 septembre
-    const dateChangement = new Date(
-        aujourdHui.getFullYear(),
-        8,
-        10
-    );
+        if (aujourdHui < dateChangement) {
+            anneeDebut--;
+        }
 
-    if (aujourdHui < dateChangement) {
-        anneeDebut--;
-    }
+        document.getElementById("anneeAffichee").textContent =
+            anneeDebut + "-" + (anneeDebut + 1);
+    </script>
 
-    document.getElementById("anneeAffichee").textContent =
-        anneeDebut + "-" + (anneeDebut + 1);
-</script>
 </body>
-
 </html>
-
