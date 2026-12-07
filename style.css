@@ -1564,18 +1564,7 @@ select:focus-visible {
         break-after: avoid !important;
     }
 
-    /* --- Impression Ctrl+P uniquement lorsque la vue par cartes est ouverte --- */
-    #vueCartesCalendrier {
-        page: page-cartes;
-    }
-
-    #vueCartesCalendrier > div {
-        break-inside: avoid !important;
-        page-break-inside: avoid !important;
-        margin-bottom: 12px !important;
-        border: 1px solid #000000 !important;
-        box-shadow: none !important;
-    }
+    
 }
 
 }
