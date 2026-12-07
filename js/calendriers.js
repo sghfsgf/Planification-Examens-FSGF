@@ -745,3 +745,185 @@ document.addEventListener("DOMContentLoaded", initialiserCalendriersPublics, { o
 } else {
 initialiserCalendriersPublics();
 }
+
+// =====================================================
+// BASCULE "FORMAT TABLE" (CARTES PAR FILIÈRE)
+// Sans toucher au tableau ni aux exports existants
+// =====================================================
+let dernierPlanningCharge = null;
+
+// On mémorise automatiquement le planning chargé sans casser construireCalendrier()
+const ancienneConstruireCalendrier = construireCalendrier;
+construireCalendrier = async function () {
+    await ancienneConstruireCalendrier();
+    const conteneurCartes = document.getElementById("vueCartesCalendrier");
+    const conteneurTableau = document.querySelector(".tableau-conteneur");
+    const btnFormat = document.getElementById("btnFormatTable");
+    if (conteneurCartes && conteneurTableau && btnFormat) {
+        conteneurCartes.style.display = "none";
+        conteneurTableau.style.display = "block";
+        btnFormat.textContent = "Format Table";
+    }
+};
+
+function formaterLocauxFiliere(filiereObj) {
+    // Récupère les locaux avec effectifs si disponibles, sinon la liste simple
+    let locaux = [];
+    if (Array.isArray(filiereObj.affectationsSalles) && filiereObj.affectationsSalles.length > 0) {
+        locaux = filiereObj.affectationsSalles.map(s => ({
+            nom: String(s.salle || s.nom || s.code || "").trim(),
+            effectif: s.effectif ?? s.nbEtudiants ?? ""
+        }));
+    } else if (Array.isArray(filiereObj.amphis)) {
+        locaux = filiereObj.amphis.map(a => {
+            if (typeof a === "object" && a !== null) {
+                return { nom: String(a.nom || a.code || "").trim(), effectif: a.effectif ?? "" };
+            }
+            return { nom: String(a).trim(), effectif: "" };
+        });
+    } else if (typeof filiereObj.amphis === "string" && filiereObj.amphis.trim() !== "") {
+        locaux = filiereObj.amphis.split(",").map(nom => ({ nom: nom.trim(), effectif: "" }));
+    }
+
+    if (locaux.length === 0) return "";
+
+    const amphis = locaux.filter(l => l.nom.toUpperCase().startsWith("A"));
+    const salles = locaux.filter(l => !l.nom.toUpperCase().startsWith("A"));
+    const blocs = [];
+
+    if (amphis.length > 0) {
+        const titreA = amphis.length > 1 ? "Amphis :" : "Amphi :";
+        const pillsA = amphis.map(a => {
+            const eff = a.effectif !== "" ? ` (${a.effectif})` : "";
+            return `<span style="background:#fff;border:1px solid #cbd5e1;padding:2px 8px;border-radius:12px;font-size:0.85em;">${a.nom}${eff}</span>`;
+        }).join(" ");
+        blocs.push(`<strong>${titreA}</strong> ${pillsA}`);
+    }
+
+    if (salles.length > 0) {
+        const titreS = salles.length > 1 ? "Salles :" : "Salle :";
+        const pillsS = salles.map(s => {
+            const eff = s.effectif !== "" ? ` (${s.effectif})` : "";
+            return `<span style="background:#fff;border:1px solid #cbd5e1;padding:2px 8px;border-radius:12px;font-size:0.85em;">${s.nom}${eff}</span>`;
+        }).join(" ");
+        blocs.push(`<strong>${titreS}</strong> ${pillsS}`);
+    }
+
+    return blocs.join(" &nbsp;|&nbsp; ");
+}
+
+function genererVueCartesDepuisTableau() {
+    const tableau = document.getElementById("tableauCalendrier");
+    const conteneurCartes = document.getElementById("vueCartesCalendrier");
+    if (!tableau || !conteneurCartes || !tableau.tHead) return;
+
+    // Extraction des dates et créneaux depuis l'en-tête déjà construit
+    const thDates = Array.from(tableau.querySelectorAll("thead tr:first-child th")).slice(2);
+    const thHeures = Array.from(tableau.querySelectorAll("thead tr:nth-child(2) th"));
+    const colonnesMeta = [];
+    let idxH = 0;
+
+    thDates.forEach(th => {
+        const span = Number(th.getAttribute("colspan")) || 1;
+        for (let i = 0; i < span; i++) {
+            colonnesMeta.push({
+                date: th.textContent.trim(),
+                creneau: thHeures[idxH + i]?.textContent.trim() || ""
+            });
+        }
+        idxH += span;
+    });
+
+    const lignes = Array.from(tableau.querySelectorAll("tbody tr"));
+    conteneurCartes.innerHTML = "";
+
+    lignes.forEach(tr => {
+        const tds = Array.from(tr.querySelectorAll("td"));
+        if (tds.length < 3) return;
+
+        const filiereCode = tds[0].textContent.trim();
+        const amphisTexte = tds[1].textContent.trim();
+        const cellules = tds.slice(2);
+
+        const locauxHtml = formaterLocauxFiliere({ filiereCode, amphis: amphisTexte });
+
+        // Collecte des épreuves de la filière
+        const epreuves = [];
+        cellules.forEach((td, idx) => {
+            const matiere = td.textContent.trim();
+            if (matiere !== "" && colonnesMeta[idx]) {
+                epreuves.push({
+                    date: colonnesMeta[idx].date,
+                    creneau: colonnesMeta[idx].creneau,
+                    matiere
+                });
+            }
+        });
+
+        const carte = document.createElement("div");
+        carte.style.cssText = "border:1px solid #cbd5e1;border-radius:8px;margin-bottom:16px;overflow:hidden;background:#fff;";
+
+        const lignesHtml = epreuves.length > 0
+            ? epreuves.map(ep => `
+                <tr>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;">${ep.date}</td>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap;font-weight:600;color:#1e3a8a;">${ep.creneau}</td>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:600;">${ep.matiere}</td>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;width:18%;"></td>
+                </tr>
+            `).join("")
+            : `<tr><td colspan="4" style="padding:8px 12px;color:#64748b;">Aucune épreuve programmée</td></tr>`;
+
+        carte.innerHTML = `
+            <div style="background:#fce4d6;padding:10px 14px;border-bottom:1px solid #cbd5e1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                <span style="background:#1e3a8a;color:#fff;font-weight:700;padding:3px 10px;border-radius:6px;">${filiereCode}</span>
+                ${locauxHtml ? `<span>|</span> <div>${locauxHtml}</div>` : ""}
+            </div>
+            <table style="width:100%;border-collapse:collapse;text-align:left;">
+                <thead>
+                    <tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;">
+                        <th style="padding:8px 12px;">Date</th>
+                        <th style="padding:8px 12px;">Créneau</th>
+                        <th style="padding:8px 12px;">Matière</th>
+                        <th style="padding:8px 12px;">Observation</th>
+                    </tr>
+                </thead>
+                <tbody>${lignesHtml}</tbody>
+            </table>
+        `;
+        conteneurCartes.appendChild(carte);
+    });
+}
+
+const btnFormatTable = document.getElementById("btnFormatTable");
+if (btnFormatTable) {
+    btnFormatTable.addEventListener("click", function () {
+        const conteneurTableau = document.querySelector(".tableau-conteneur");
+        let conteneurCartes = document.getElementById("vueCartesCalendrier");
+
+        if (!conteneurTableau) return;
+
+        // Crée automatiquement le conteneur s'il n'a pas été ajouté dans index.html
+        if (!conteneurCartes) {
+            conteneurCartes = document.createElement("div");
+            conteneurCartes.id = "vueCartesCalendrier";
+            conteneurCartes.style.display = "none";
+            conteneurTableau.parentNode.insertBefore(conteneurCartes, conteneurTableau.nextSibling);
+        }
+
+        const estModeCartes = conteneurCartes.style.display === "block";
+
+        if (estModeCartes) {
+            // Retour au tableau matriciel d'origine
+            conteneurCartes.style.display = "none";
+            conteneurTableau.style.display = "block";
+            btnFormatTable.textContent = "Format Table";
+        } else {
+            // Passage à la vue ergonomique par filière
+            genererVueCartesDepuisTableau();
+            conteneurTableau.style.display = "none";
+            conteneurCartes.style.display = "block";
+            btnFormatTable.textContent = "Format Grille";
+        }
+    });
+}
