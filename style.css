@@ -1557,12 +1557,7 @@ select:focus-visible {
         background: #ffffff !important;
     }
 
-    /* Éviter les sauts de page juste après le titre */
-    #calendriers .carte h2 {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-    }
-
+   
        /* Éviter les sauts de page juste après le titre */
     #calendriers .carte h2 {
         page-break-after: avoid !important;
