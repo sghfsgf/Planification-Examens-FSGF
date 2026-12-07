@@ -270,6 +270,7 @@ function initialiserCalendriersPublics() {
         try {
             calendrierFirestore = await chargerCalendrierFirestore(
                 anneeUniversitaire, niveau, semestre, regime, sessionCode);
+            window._dernierCalendrierFirestore = calendrierFirestore;
         } catch (erreur) {
             if (rendu !== numeroRendu) return;
             afficherMessage("Impossible de lire le calendrier Firestore. Vérifiez la connexion, les autorisations et les index.");
@@ -739,6 +740,207 @@ if (btnExporterPDFCalendrier) {
 btnExporterPDFCalendrier.addEventListener("click", lancerImpressionCalendrier);
 }
 window.construireCalendrier = construireCalendrier;
+
+// =====================================================
+// BASCULE "FORMAT TABLE" AVEC EFFECTIFS RÉELS (repartitionLocaux)
+// =====================================================
+let _cacheEffectifsPublic = null;
+
+async function chargerEffectifsSiNecessaire() {
+    if (_cacheEffectifsPublic) return _cacheEffectifsPublic;
+    try {
+        const snap = await getDocs(collection(db, "effectifs"));
+        _cacheEffectifsPublic = snap.docs.map(d => d.data());
+    } catch (e) {
+        console.warn("Lecture collection effectifs impossible :", e);
+        _cacheEffectifsPublic = [];
+    }
+    return _cacheEffectifsPublic;
+}
+
+function normaliserCodePublic(val) {
+    return String(val ?? "")
+        .trim()
+        .replace(/\s+/g, " ")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase();
+}
+
+function formaterLocauxAvecEffectifs(filiereObj, calendrierDoc, listeEffectifs) {
+    const codesBruts = Array.isArray(filiereObj.amphis)
+        ? filiereObj.amphis.map(a => typeof a === "object" ? (a.code || a.nom || "") : String(a))
+        : (typeof filiereObj.amphis === "string" ? filiereObj.amphis.split(",") : []);
+
+    const codes = codesBruts.map(c => c.trim()).filter(Boolean);
+    if (codes.length === 0) return "";
+
+    const repartition = Array.isArray(filiereObj.repartitionLocaux)
+        ? filiereObj.repartitionLocaux
+        : [];
+
+    // Effectif global de secours si monolocal sans repartitionLocaux
+    let effectifGlobal = null;
+    if (repartition.length === 0 && codes.length === 1 && Array.isArray(listeEffectifs)) {
+        const annee = String(calendrierDoc?.anneeUniversitaire ?? "").trim();
+        const niveau = normaliserCodePublic(calendrierDoc?.planning?.niveauCode || calendrierDoc?.niveauCode);
+        const codeFil = normaliserCodePublic(filiereObj.filiereCode);
+        const ligneEff = listeEffectifs.find(l =>
+            l &&
+            String(l.anneeUniversitaire ?? "").trim() === annee &&
+            normaliserCodePublic(l.niveauCode) === niveau &&
+            normaliserCodePublic(l.filiereCode) === codeFil
+        );
+        if (ligneEff && ligneEff.effectif != null) {
+            effectifGlobal = Number(ligneEff.effectif);
+        }
+    }
+
+    const locaux = codes.map(code => {
+        const trouve = repartition.find(r => normaliserCodePublic(r.codeLocal) === normaliserCodePublic(code));
+        const eff = trouve ? trouve.effectif : effectifGlobal;
+        return { nom: code, effectif: eff };
+    });
+
+    // Séparation Amphis (commence par A) et Salles (autres)
+    const amphis = locaux.filter(l => l.nom.toUpperCase().startsWith("A"));
+    const salles = locaux.filter(l => !l.nom.toUpperCase().startsWith("A"));
+    const parties = [];
+
+    if (amphis.length > 0) {
+        const labelA = amphis.length > 1 ? "Amphis :" : "Amphi :";
+        const badgesA = amphis.map(a => {
+            const effTxt = (a.effectif != null && a.effectif !== "") ? ` (${a.effectif})` : "";
+            return `<span style="background:#ffffff;border:1px solid #cbd5e1;padding:2px 9px;border-radius:12px;font-size:0.86em;font-weight:600;">${a.nom}${effTxt}</span>`;
+        }).join(" ");
+        parties.push(`<strong>${labelA}</strong> ${badgesA}`);
+    }
+
+    if (salles.length > 0) {
+        const labelS = salles.length > 1 ? "Salles :" : "Salle :";
+        const badgesS = salles.map(s => {
+            const effTxt = (s.effectif != null && s.effectif !== "") ? ` (${s.effectif})` : "";
+            return `<span style="background:#ffffff;border:1px solid #cbd5e1;padding:2px 9px;border-radius:12px;font-size:0.86em;font-weight:600;">${s.nom}${effTxt}</span>`;
+        }).join(" ");
+        parties.push(`<strong>${labelS}</strong> ${badgesS}`);
+    }
+
+    return parties.join(" &nbsp;|&nbsp; ");
+}
+
+async function genererVueCartesCalendrier() {
+    const tableau = document.getElementById("tableauCalendrier");
+    const conteneurCartes = document.getElementById("vueCartesCalendrier");
+    const calDoc = window._dernierCalendrierFirestore;
+    if (!tableau || !conteneurCartes || !calDoc?.planning?.filieres) return;
+
+    const listeEffectifs = await chargerEffectifsSiNecessaire();
+
+    // Extraire les colonnes (Date + Créneau) depuis l'en-tête déjà construit
+    const thDates = Array.from(tableau.querySelectorAll("thead tr:first-child th")).slice(2);
+    const thHeures = Array.from(tableau.querySelectorAll("thead tr:nth-child(2) th"));
+    const colonnesMeta = [];
+    let idxH = 0;
+
+    thDates.forEach(th => {
+        const span = Number(th.getAttribute("colspan")) || 1;
+        for (let i = 0; i < span; i++) {
+            colonnesMeta.push({
+                date: th.textContent.trim(),
+                creneau: thHeures[idxH + i]?.textContent.trim() || ""
+            });
+        }
+        idxH += span;
+    });
+
+    const lignesTableau = Array.from(tableau.querySelectorAll("tbody tr"));
+    conteneurCartes.innerHTML = "";
+
+    calDoc.planning.filieres.forEach((filiereObj, indexFiliere) => {
+        const trCorrespondant = lignesTableau[indexFiliere];
+        const tds = trCorrespondant ? Array.from(trCorrespondant.querySelectorAll("td")).slice(2) : [];
+
+        const locauxHtml = formaterLocauxAvecEffectifs(filiereObj, calDoc, listeEffectifs);
+
+        const epreuves = [];
+        tds.forEach((td, idx) => {
+            const matiere = td.textContent.trim();
+            if (matiere !== "" && colonnesMeta[idx]) {
+                epreuves.push({
+                    date: colonnesMeta[idx].date,
+                    creneau: colonnesMeta[idx].creneau,
+                    matiere
+                });
+            }
+        });
+
+        const carte = document.createElement("div");
+        carte.style.cssText = "border:1px solid #cbd5e1;border-radius:8px;margin-bottom:16px;overflow:hidden;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.05);";
+
+        const lignesHtml = epreuves.length > 0
+            ? epreuves.map(ep => `
+                <tr>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;">${ep.date}</td>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap;font-weight:600;color:#1e3a8a;">${ep.creneau}</td>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:600;">${ep.matiere}</td>
+                    <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;width:18%;"></td>
+                </tr>
+            `).join("")
+            : `<tr><td colspan="4" style="padding:8px 12px;color:#64748b;">Aucune épreuve programmée</td></tr>`;
+
+        carte.innerHTML = `
+            <div style="background:#fce4d6;padding:10px 14px;border-bottom:1px solid #cbd5e1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                <span style="background:#1e3a8a;color:#ffffff;font-weight:700;padding:4px 11px;border-radius:6px;">${filiereObj.filiereCode || ""}</span>
+                ${locauxHtml ? `<span style="color:#64748b;">|</span> <div>${locauxHtml}</div>` : ""}
+            </div>
+            <table style="width:100%;border-collapse:collapse;text-align:left;">
+                <thead>
+                    <tr style="background:#f8fafc;border-bottom:1px solid #cbd5e1;">
+                        <th style="padding:8px 12px;">Date</th>
+                        <th style="padding:8px 12px;">Créneau</th>
+                        <th style="padding:8px 12px;">Matière</th>
+                        <th style="padding:8px 12px;">Observation</th>
+                    </tr>
+                </thead>
+                <tbody>${lignesHtml}</tbody>
+            </table>
+        `;
+        conteneurCartes.appendChild(carte);
+    });
+}
+
+const btnFormatTable = document.getElementById("btnFormatTable");
+if (btnFormatTable) {
+    btnFormatTable.addEventListener("click", async function () {
+        const conteneurTableau = document.querySelector(".tableau-conteneur");
+        let conteneurCartes = document.getElementById("vueCartesCalendrier");
+        if (!conteneurTableau) return;
+
+        if (!conteneurCartes) {
+            conteneurCartes = document.createElement("div");
+            conteneurCartes.id = "vueCartesCalendrier";
+            conteneurCartes.style.display = "none";
+            conteneurTableau.parentNode.insertBefore(conteneurCartes, conteneurTableau.nextSibling);
+        }
+
+        const estModeCartes = conteneurCartes.style.display === "block";
+
+        if (estModeCartes) {
+            conteneurCartes.style.display = "none";
+            conteneurTableau.style.display = "block";
+            btnFormatTable.textContent = "Format Table";
+        } else {
+            btnFormatTable.disabled = true;
+            await genererVueCartesCalendrier();
+            btnFormatTable.disabled = false;
+            conteneurTableau.style.display = "none";
+            conteneurCartes.style.display = "block";
+            btnFormatTable.textContent = "Format Grille";
+        }
+    });
+}
+
+    
 }
 if (document.readyState === "loading") {
 document.addEventListener("DOMContentLoaded", initialiserCalendriersPublics, { once: true });
