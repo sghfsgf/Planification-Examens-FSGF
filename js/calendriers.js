@@ -742,67 +742,32 @@ btnExporterPDFCalendrier.addEventListener("click", lancerImpressionCalendrier);
 window.construireCalendrier = construireCalendrier;
 
 // =====================================================
-// BASCULE "FORMAT TABLE" AVEC EFFECTIFS RÉELS (repartitionLocaux)
+// BASCULE INSTANTANÉE "FORMAT TABLE" (CARTES PAR FILIÈRE)
 // =====================================================
-let _cacheEffectifsPublic = null;
+function formaterLocauxInstantane(filiereObj, amphisTexteFallback) {
+    let locaux = [];
 
-async function chargerEffectifsSiNecessaire() {
-    if (_cacheEffectifsPublic) return _cacheEffectifsPublic;
-    try {
-        const snap = await getDocs(collection(db, "effectifs"));
-        _cacheEffectifsPublic = snap.docs.map(d => d.data());
-    } catch (e) {
-        console.warn("Lecture collection effectifs impossible :", e);
-        _cacheEffectifsPublic = [];
-    }
-    return _cacheEffectifsPublic;
-}
-
-function normaliserCodePublic(val) {
-    return String(val ?? "")
-        .trim()
-        .replace(/\s+/g, " ")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toUpperCase();
-}
-
-function formaterLocauxAvecEffectifs(filiereObj, calendrierDoc, listeEffectifs) {
-    const codesBruts = Array.isArray(filiereObj.amphis)
-        ? filiereObj.amphis.map(a => typeof a === "object" ? (a.code || a.nom || "") : String(a))
-        : (typeof filiereObj.amphis === "string" ? filiereObj.amphis.split(",") : []);
-
-    const codes = codesBruts.map(c => c.trim()).filter(Boolean);
-    if (codes.length === 0) return "";
-
-    const repartition = Array.isArray(filiereObj.repartitionLocaux)
-        ? filiereObj.repartitionLocaux
-        : [];
-
-    // Effectif global de secours si monolocal sans repartitionLocaux
-    let effectifGlobal = null;
-    if (repartition.length === 0 && codes.length === 1 && Array.isArray(listeEffectifs)) {
-        const annee = String(calendrierDoc?.anneeUniversitaire ?? "").trim();
-        const niveau = normaliserCodePublic(calendrierDoc?.planning?.niveauCode || calendrierDoc?.niveauCode);
-        const codeFil = normaliserCodePublic(filiereObj.filiereCode);
-        const ligneEff = listeEffectifs.find(l =>
-            l &&
-            String(l.anneeUniversitaire ?? "").trim() === annee &&
-            normaliserCodePublic(l.niveauCode) === niveau &&
-            normaliserCodePublic(l.filiereCode) === codeFil
-        );
-        if (ligneEff && ligneEff.effectif != null) {
-            effectifGlobal = Number(ligneEff.effectif);
-        }
+    // 1. Priorité aux effectifs déjà présents dans le calendrier publié (repartitionLocaux)
+    if (filiereObj && Array.isArray(filiereObj.repartitionLocaux) && filiereObj.repartitionLocaux.length > 0) {
+        locaux = filiereObj.repartitionLocaux.map(r => ({
+            nom: String(r.codeLocal || "").trim(),
+            effectif: r.effectif ?? ""
+        }));
+    } 
+    // 2. Sinon liste simple des amphis du calendrier publié
+    else if (filiereObj && Array.isArray(filiereObj.amphis) && filiereObj.amphis.length > 0) {
+        locaux = filiereObj.amphis.map(a => ({
+            nom: typeof a === "object" ? String(a.code || a.nom || "").trim() : String(a).trim(),
+            effectif: typeof a === "object" ? (a.effectif ?? "") : ""
+        }));
+    } 
+    // 3. Secours depuis le texte déjà affiché dans le tableau HTML
+    else if (amphisTexteFallback) {
+        locaux = amphisTexteFallback.split(",").map(c => ({ nom: c.trim(), effectif: "" })).filter(x => x.nom);
     }
 
-    const locaux = codes.map(code => {
-        const trouve = repartition.find(r => normaliserCodePublic(r.codeLocal) === normaliserCodePublic(code));
-        const eff = trouve ? trouve.effectif : effectifGlobal;
-        return { nom: code, effectif: eff };
-    });
+    if (locaux.length === 0) return "";
 
-    // Séparation Amphis (commence par A) et Salles (autres)
     const amphis = locaux.filter(l => l.nom.toUpperCase().startsWith("A"));
     const salles = locaux.filter(l => !l.nom.toUpperCase().startsWith("A"));
     const parties = [];
@@ -810,7 +775,7 @@ function formaterLocauxAvecEffectifs(filiereObj, calendrierDoc, listeEffectifs) 
     if (amphis.length > 0) {
         const labelA = amphis.length > 1 ? "Amphis :" : "Amphi :";
         const badgesA = amphis.map(a => {
-            const effTxt = (a.effectif != null && a.effectif !== "") ? ` (${a.effectif})` : "";
+            const effTxt = (a.effectif !== "" && a.effectif != null) ? ` (${a.effectif})` : "";
             return `<span style="background:#ffffff;border:1px solid #cbd5e1;padding:2px 9px;border-radius:12px;font-size:0.86em;font-weight:600;">${a.nom}${effTxt}</span>`;
         }).join(" ");
         parties.push(`<strong>${labelA}</strong> ${badgesA}`);
@@ -819,7 +784,7 @@ function formaterLocauxAvecEffectifs(filiereObj, calendrierDoc, listeEffectifs) 
     if (salles.length > 0) {
         const labelS = salles.length > 1 ? "Salles :" : "Salle :";
         const badgesS = salles.map(s => {
-            const effTxt = (s.effectif != null && s.effectif !== "") ? ` (${s.effectif})` : "";
+            const effTxt = (s.effectif !== "" && s.effectif != null) ? ` (${s.effectif})` : "";
             return `<span style="background:#ffffff;border:1px solid #cbd5e1;padding:2px 9px;border-radius:12px;font-size:0.86em;font-weight:600;">${s.nom}${effTxt}</span>`;
         }).join(" ");
         parties.push(`<strong>${labelS}</strong> ${badgesS}`);
@@ -828,15 +793,20 @@ function formaterLocauxAvecEffectifs(filiereObj, calendrierDoc, listeEffectifs) 
     return parties.join(" &nbsp;|&nbsp; ");
 }
 
-async function genererVueCartesCalendrier() {
+function construireVueCartesInstantane() {
     const tableau = document.getElementById("tableauCalendrier");
-    const conteneurCartes = document.getElementById("vueCartesCalendrier");
-    const calDoc = window._dernierCalendrierFirestore;
-    if (!tableau || !conteneurCartes || !calDoc?.planning?.filieres) return;
+    let conteneurCartes = document.getElementById("vueCartesCalendrier");
+    const conteneurTableau = document.querySelector(".tableau-conteneur");
 
-    const listeEffectifs = await chargerEffectifsSiNecessaire();
+    if (!tableau || !conteneurTableau) return;
 
-    // Extraire les colonnes (Date + Créneau) depuis l'en-tête déjà construit
+    if (!conteneurCartes) {
+        conteneurCartes = document.createElement("div");
+        conteneurCartes.id = "vueCartesCalendrier";
+        conteneurCartes.style.display = "none";
+        conteneurTableau.parentNode.insertBefore(conteneurCartes, conteneurTableau.nextSibling);
+    }
+
     const thDates = Array.from(tableau.querySelectorAll("thead tr:first-child th")).slice(2);
     const thHeures = Array.from(tableau.querySelectorAll("thead tr:nth-child(2) th"));
     const colonnesMeta = [];
@@ -853,17 +823,23 @@ async function genererVueCartesCalendrier() {
         idxH += span;
     });
 
+    const filieresFirestore = window._dernierCalendrierFirestore?.planning?.filieres || [];
     const lignesTableau = Array.from(tableau.querySelectorAll("tbody tr"));
     conteneurCartes.innerHTML = "";
 
-    calDoc.planning.filieres.forEach((filiereObj, indexFiliere) => {
-        const trCorrespondant = lignesTableau[indexFiliere];
-        const tds = trCorrespondant ? Array.from(trCorrespondant.querySelectorAll("td")).slice(2) : [];
+    lignesTableau.forEach((tr, indexLigne) => {
+        const tds = Array.from(tr.querySelectorAll("td"));
+        if (tds.length < 2) return;
 
-        const locauxHtml = formaterLocauxAvecEffectifs(filiereObj, calDoc, listeEffectifs);
+        const filiereCode = tds[0].textContent.trim();
+        const amphisTexte = tds[1].textContent.trim();
+        const cellules = tds.slice(2);
+
+        const filiereObj = filieresFirestore.find(f => (f.filiereCode || "").trim() === filiereCode) || filieresFirestore[indexLigne];
+        const locauxHtml = formaterLocauxInstantane(filiereObj, amphisTexte);
 
         const epreuves = [];
-        tds.forEach((td, idx) => {
+        cellules.forEach((td, idx) => {
             const matiere = td.textContent.trim();
             if (matiere !== "" && colonnesMeta[idx]) {
                 epreuves.push({
@@ -890,7 +866,7 @@ async function genererVueCartesCalendrier() {
 
         carte.innerHTML = `
             <div style="background:#fce4d6;padding:10px 14px;border-bottom:1px solid #cbd5e1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-                <span style="background:#1e3a8a;color:#ffffff;font-weight:700;padding:4px 11px;border-radius:6px;">${filiereObj.filiereCode || ""}</span>
+                <span style="background:#1e3a8a;color:#ffffff;font-weight:700;padding:4px 11px;border-radius:6px;">${filiereCode}</span>
                 ${locauxHtml ? `<span style="color:#64748b;">|</span> <div>${locauxHtml}</div>` : ""}
             </div>
             <table style="width:100%;border-collapse:collapse;text-align:left;">
@@ -909,39 +885,37 @@ async function genererVueCartesCalendrier() {
     });
 }
 
-const btnFormatTable = document.getElementById("btnFormatTable");
-if (btnFormatTable) {
-    btnFormatTable.addEventListener("click", async function () {
-        const conteneurTableau = document.querySelector(".tableau-conteneur");
-        let conteneurCartes = document.getElementById("vueCartesCalendrier");
-        if (!conteneurTableau) return;
+document.addEventListener("click", function (e) {
+    const btn = e.target.closest("#btnFormatTable");
+    if (!btn) return;
 
-        if (!conteneurCartes) {
-            conteneurCartes = document.createElement("div");
-            conteneurCartes.id = "vueCartesCalendrier";
-            conteneurCartes.style.display = "none";
-            conteneurTableau.parentNode.insertBefore(conteneurCartes, conteneurTableau.nextSibling);
-        }
+    const conteneurTableau = document.querySelector(".tableau-conteneur");
+    if (!conteneurTableau) return;
 
-        const estModeCartes = conteneurCartes.style.display === "block";
+    let conteneurCartes = document.getElementById("vueCartesCalendrier");
+    if (!conteneurCartes) {
+        conteneurCartes = document.createElement("div");
+        conteneurCartes.id = "vueCartesCalendrier";
+        conteneurCartes.style.display = "none";
+        conteneurTableau.parentNode.insertBefore(conteneurCartes, conteneurTableau.nextSibling);
+    }
 
-        if (estModeCartes) {
-            conteneurCartes.style.display = "none";
-            conteneurTableau.style.display = "block";
-            btnFormatTable.textContent = "Format Table";
-        } else {
-            btnFormatTable.disabled = true;
-            await genererVueCartesCalendrier();
-            btnFormatTable.disabled = false;
-            conteneurTableau.style.display = "none";
-            conteneurCartes.style.display = "block";
-            btnFormatTable.textContent = "Format Grille";
-        }
-    });
+    const estModeCartes = conteneurCartes.style.display === "block";
+
+    if (estModeCartes) {
+        conteneurCartes.style.display = "none";
+        conteneurTableau.style.display = "block";
+        btn.textContent = "Format Table";
+    } else {
+        construireVueCartesInstantane();
+        conteneurTableau.style.display = "none";
+        conteneurCartes.style.display = "block";
+        btn.textContent = "Format Grille";
+    }
+});
+
 }
 
-    
-}
 if (document.readyState === "loading") {
 document.addEventListener("DOMContentLoaded", initialiserCalendriersPublics, { once: true });
 } else {
