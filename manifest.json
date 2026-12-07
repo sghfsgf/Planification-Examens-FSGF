@@ -1,6 +1,6 @@
 {
-  "name": "E-Miloud 2026 - Planification des Examens FSGF",
-  "short_name": "E-Miloud 2026",
+  "name": "- Planification des Examens FSGF-",
+  "short_name": "Planifications Examens FSGF-public",
   "description": "Calendrier et gestion des examens - Faculté des Sciences de Gafsa",
   "start_url": "./index.html",
   "scope": "./",
