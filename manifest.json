@@ -2,7 +2,7 @@
   "name": "- Planification des Examens FSGF-",
   "short_name": "Planifications Examens FSGF-public",
   "description": "Calendrier et gestion des examens - Faculté des Sciences de Gafsa",
-  "start_url": "./admin/index.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f8cbad",
