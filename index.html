@@ -387,6 +387,59 @@
         });
     }
 </script>
+
+    <!-- Indicateur visuel En ligne / Hors ligne -->
+<div id="statut-reseau" style="
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    z-index: 9999;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+">
+    <span id="point-reseau" style="width: 9px; height: 9px; border-radius: 50%; background: #fff;"></span>
+    <span id="texte-reseau">En ligne</span>
+</div>
+
+<script>
+    (function() {
+        const badge = document.getElementById('statut-reseau');
+        const texte = document.getElementById('texte-reseau');
+        let timerMasquage;
+
+        function actualiserStatutReseau() {
+            clearTimeout(timerMasquage);
+
+            if (navigator.onLine) {
+                badge.style.backgroundColor = '#16a34a'; // Vert
+                texte.textContent = 'En ligne';
+                badge.style.opacity = '1';
+                // Masque discrètement le badge vert après 4 secondes pour ne pas gêner l'écran
+                timerMasquage = setTimeout(() => {
+                    badge.style.opacity = '0.35';
+                }, 4000);
+            } else {
+                badge.style.backgroundColor = '#ea580c'; // Orange vif
+                texte.textContent = 'Mode hors ligne (données locales)';
+                badge.style.opacity = '1';
+            }
+        }
+
+        window.addEventListener('online', actualiserStatutReseau);
+        window.addEventListener('offline', actualiserStatutReseau);
+        actualiserStatutReseau();
+    })();
+</script>
+
 </body>
 
 </html>
