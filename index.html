@@ -22,8 +22,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 
 
-
-    <style>
+<style>
 @media print {
     /* Empêche de couper une carte filière (en-tête + tableau) sur deux pages */
     #vueCartesCalendrier > div {
@@ -34,24 +33,30 @@
         box-shadow: none !important;
     }
 
-    /* Empêche de séparer l'en-tête de la filière de la première ligne de son tableau */
+    /* Empêche de séparer l'en-tête de la filière de son tableau */
     #vueCartesCalendrier > div > div:first-child {
         break-after: avoid !important;
         page-break-after: avoid !important;
     }
 
-    /* Répète l'en-tête des colonnes si une filière a exceptionnellement plus de 25 examens */
-    #vueCartesCalendrier thead {
-        display: table-header-group;
-    }
-
-    /* Conserve les couleurs de fond (bandeau pêche et badge bleu) à l'impression */
+    /* Conserve les couleurs de fond à l'impression */
     #vueCartesCalendrier * {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
 
-    /* Masque le badge réseau et les boutons lors de Ctrl + P */
+    /* Signature en bas à gauche en Times New Roman 12pt */
+    #signature-fsgf {
+        display: block !important;
+        font-family: "Times New Roman", Times, serif !important;
+        font-size: 12pt !important;
+        text-align: left !important;
+        color: #000000 !important;
+        margin-top: 16px !important;
+        break-inside: avoid !important;
+    }
+
+    /* Masque les boutons et le badge réseau sur le papier */
     #statut-reseau,
     .actions,
     .filtres-calendrier,
@@ -60,6 +65,7 @@
     }
 }
 </style>
+
 
 
 </head>
@@ -284,6 +290,25 @@
                 </div>
 
 
+
+<!-- Signature officielle en bas à gauche (Times New Roman 12pt) -->
+<div id="signature-fsgf" style="
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 12pt;
+    text-align: left;
+    color: #000000;
+    margin-top: 18px;
+    padding-top: 8px;
+">
+    Service de Planification &amp; Programmation — FSGF © <span id="anneeSignature"></span>-sgh
+</div>
+
+<script>
+    document.getElementById("anneeSignature").textContent = new Date().getFullYear();
+</script>
+
+
+                
                 <!-- -----------------------------------------
                      CONSULTATION MOBILE
                 ------------------------------------------ -->
