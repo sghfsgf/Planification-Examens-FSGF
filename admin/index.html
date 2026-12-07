@@ -1762,30 +1762,61 @@ if (!resultatCalendriers.empty) {
         const badge = document.getElementById('statut-reseau');
         const texte = document.getElementById('texte-reseau');
         let timerMasquage;
+        let etatActuel = null;
 
-        function actualiserStatutReseau() {
+        function afficherEnLigne() {
+            if (etatActuel === true) return;
+            etatActuel = true;
             clearTimeout(timerMasquage);
+            badge.style.backgroundColor = '#16a34a'; // Vert
+            texte.textContent = 'En ligne';
+            badge.style.opacity = '1';
+            timerMasquage = setTimeout(() => {
+                badge.style.opacity = '0.35';
+            }, 4000);
+        }
 
-            if (navigator.onLine) {
-                badge.style.backgroundColor = '#16a34a'; // Vert
-                texte.textContent = 'En ligne';
-                badge.style.opacity = '1';
-                // Masque discrètement le badge vert après 4 secondes pour ne pas gêner l'écran
-                timerMasquage = setTimeout(() => {
-                    badge.style.opacity = '0.35';
-                }, 4000);
-            } else {
-                badge.style.backgroundColor = '#ea580c'; // Orange vif
-                texte.textContent = 'Mode hors ligne (données locales)';
-                badge.style.opacity = '1';
+        function afficherHorsLigne() {
+            if (etatActuel === false) return;
+            etatActuel = false;
+            clearTimeout(timerMasquage);
+            badge.style.backgroundColor = '#ea580c'; // Orange vif
+            texte.textContent = 'Mode hors ligne (données locales)';
+            badge.style.opacity = '1';
+        }
+
+        // Vérifie la connexion réelle en pingant le serveur (contourne le cache)
+        async function verifierConnexionReelle() {
+            if (!navigator.onLine) {
+                afficherHorsLigne();
+                return;
+            }
+            try {
+                // Appel léger avec paramètre anti-cache (?t=...)
+                const reponse = await fetch('../firebase-config.js?ping=' + Date.now(), {
+                    method: 'HEAD',
+                    cache: 'no-store'
+                });
+                if (reponse.ok) {
+                    afficherEnLigne();
+                } else {
+                    afficherHorsLigne();
+                }
+            } catch (erreur) {
+                // Échec réseau = câble débranché ou Internet coupé
+                afficherHorsLigne();
             }
         }
 
-        window.addEventListener('online', actualiserStatutReseau);
-        window.addEventListener('offline', actualiserStatutReseau);
-        actualiserStatutReseau();
+        window.addEventListener('online', verifierConnexionReelle);
+        window.addEventListener('offline', afficherHorsLigne);
+
+        // Vérification immédiate puis toutes les 5 secondes
+        verifierConnexionReelle();
+        setInterval(verifierConnexionReelle, 5000);
     })();
 </script>
+
 
 </body>
 
