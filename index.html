@@ -22,6 +22,46 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 
 
+
+    <style>
+@media print {
+    /* Empêche de couper une carte filière (en-tête + tableau) sur deux pages */
+    #vueCartesCalendrier > div {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        display: block !important;
+        margin-bottom: 14px !important;
+        box-shadow: none !important;
+    }
+
+    /* Empêche de séparer l'en-tête de la filière de la première ligne de son tableau */
+    #vueCartesCalendrier > div > div:first-child {
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+    }
+
+    /* Répète l'en-tête des colonnes si une filière a exceptionnellement plus de 25 examens */
+    #vueCartesCalendrier thead {
+        display: table-header-group;
+    }
+
+    /* Conserve les couleurs de fond (bandeau pêche et badge bleu) à l'impression */
+    #vueCartesCalendrier * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Masque le badge réseau et les boutons lors de Ctrl + P */
+    #statut-reseau,
+    .actions,
+    .filtres-calendrier,
+    .aide-calendrier {
+        display: none !important;
+    }
+}
+</style>
+
+
 </head>
 
 
