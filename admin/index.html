@@ -1724,6 +1724,16 @@ if (!resultatCalendriers.empty) {
     <script type="module" src="./siad.js"></script>
    <script type="module" src="./recap.js"></script>
     <script type="module" src="./auth-admin.js"></script>
+
+    <script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('../sw.js')
+                .then(() => console.log('✓ Mode hors ligne prêt (Admin)'))
+                .catch((err) => console.error('Erreur SW :', err));
+        });
+    }
+</script>
 </body>
 
 </html>
