@@ -5,6 +5,12 @@
 
 import { initializeApp } from
     "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+import { 
+    initializeFirestore, 
+    persistentLocalCache, 
+    persistentMultipleTabManager 
+} from
+    "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
 
 
 // =====================================================
@@ -34,15 +40,18 @@ const firebaseConfig = {
 
 
 // =====================================================
-// INITIALISATION FIREBASE
+// INITIALISATION FIREBASE & FIRESTORE (HORS LIGNE)
 // =====================================================
 
-const app =
-    initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig);
 
+const db = initializeFirestore(app, {
+    localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+    })
+});
 
 // =====================================================
 // EXPORT
 // =====================================================
-
-export { app };
+export { app, db };
