@@ -2474,16 +2474,73 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
                 '<button id="btnExporterOccupationExcel" type="button" style="padding: 7px 12px; background: #16805D; color: #ffffff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">📥 Exporter en Excel</button>' +
             '</div>';
 
-        const sectionSiad = document.getElementById("siad");
+               const sectionSiad = document.getElementById("siad");
         if (sectionSiad) {
             sectionSiad.style.display = "block";
         }
-        zone.style.cssText = "display:block !important; width:100% !important; min-height:300px !important; margin-top:15px; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
+
+        // Style d'impression (saut de page) + vue pleine page à l'écran
+        if (!document.getElementById("styleOccupationLocauxPage")) {
+            const stylePage = document.createElement("style");
+            stylePage.id = "styleOccupationLocauxPage";
+            stylePage.textContent = `
+                #zoneOccupationLocaux.vue-page-occupation {
+                    min-height: 100vh !important;
+                    background: #f8fafc !important;
+                    padding: 18px !important;
+                    border-radius: 10px;
+                    border: 1px solid #cbd5e1;
+                    box-sizing: border-box;
+                }
+                @media print {
+                    #zoneOccupationLocaux {
+                        page-break-before: always !important;
+                        break-before: page !important;
+                        min-height: auto !important;
+                        padding: 0 !important;
+                        background: #ffffff !important;
+                        border: none !important;
+                        overflow: visible !important;
+                    }
+                    #zoneOccupationLocaux .siad-table-wrapper {
+                        overflow: visible !important;
+                    }
+                    #filtreTypeLocalOccupation,
+                    #filtreCreneauLibreOccupation,
+                    #btnExporterOccupationExcel,
+                    #btnImprimerOccupationLocaux,
+                    #btnRetourHautSIAD {
+                        display: none !important;
+                    }
+                }
+            `;
+            document.head.appendChild(stylePage);
+        }
+
+        // Barre de navigation (Retour aux indicateurs SIAD + Imprimer)
+        const barreNav = document.createElement("div");
+        barreNav.style.cssText = "display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;";
+        barreNav.innerHTML =
+            '<button id="btnRetourHautSIAD" type="button" style="padding:7px 14px; background:#334155; color:#ffffff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">⬅ Retour aux indicateurs SIAD</button>' +
+            '<button id="btnImprimerOccupationLocaux" type="button" style="padding:7px 14px; background:#163A5F; color:#ffffff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">🖨 Imprimer cette page</button>';
+
+        zone.className = "vue-page-occupation";
+        zone.style.cssText = "display:block !important; width:100% !important; margin-top:24px; overflow-x:auto; visibility:visible !important; opacity:1 !important;";
         zone.innerHTML = "";
+        zone.appendChild(barreNav);
         zone.appendChild(enteteOccupation);
         zone.appendChild(wrapper);
         zone.dataset.affiche = "oui";
         bouton.textContent = "🙈 Masquer l'occupation par local";
+
+        document.getElementById("btnRetourHautSIAD")?.addEventListener("click", function () {
+            (sectionSiad || document.body).scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+
+        document.getElementById("btnImprimerOccupationLocaux")?.addEventListener("click", function () {
+            window.print();
+        });
+
 
         const selectType = document.getElementById("filtreTypeLocalOccupation");
         const selectCreneauLibre = document.getElementById("filtreCreneauLibreOccupation");
@@ -2566,7 +2623,11 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
             });
         }
 
-        zone.scrollIntoView({ behavior: "smooth", block: "start" });
+             requestAnimationFrame(() => {
+            const topAbsolu = zone.getBoundingClientRect().top + window.scrollY - 12;
+            window.scrollTo({ top: topAbsolu, behavior: "smooth" });
+        });
+
 
     } catch (erreur) {
         console.error("Erreur vue occupation par local :", erreur);
