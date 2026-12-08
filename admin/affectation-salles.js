@@ -2492,7 +2492,7 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
                     border: 1px solid #cbd5e1;
                     box-sizing: border-box;
                 }
-                @media print {
+                               @media print {
                     #zoneOccupationLocaux {
                         page-break-before: always !important;
                         break-before: page !important;
@@ -2509,10 +2509,12 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
                     #filtreCreneauLibreOccupation,
                     #btnExporterOccupationExcel,
                     #btnImprimerOccupationLocaux,
-                    #btnRetourHautSIAD {
+                    #btnRetourHautSIAD,
+                    #btnVueOccupationLocaux {
                         display: none !important;
                     }
                 }
+
             `;
             document.head.appendChild(stylePage);
         }
