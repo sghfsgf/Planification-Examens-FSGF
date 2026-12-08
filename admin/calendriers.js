@@ -1,7 +1,3 @@
-// Provenance : code fourni par l’utilisateur dans /mnt/attachments/large_prompt-1.txt
-// (extraction de travail /root/calendriers-input.js). Source :
-// https://sghfsgf.github.io/Planification-Examens-FSGF/admin/calendriers.js
-// Adaptation locale aux API courantes ; aucun appel Firebase ajouté.
 // =====================================================
 // CALENDRIERS ADMIN
 // Affichage du planning généré
