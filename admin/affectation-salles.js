@@ -1564,6 +1564,7 @@ function tenterAffectationAvecDeplacementMatieres(
     ].forEach(function (select) {
         select.disabled = true;
     });
+
     onSnapshot(
         collection(db, "calendriers"),
 
@@ -1611,7 +1612,6 @@ function tenterAffectationAvecDeplacementMatieres(
             });
         }
     );
-
 })();
 
 /* =================================================
@@ -1969,32 +1969,16 @@ if (btnGenererAffectations) {
                 return propre;
             }
 
-                       if (calendriersAEnregistrer.length > 0) {
-                const cacheLocal = JSON.parse(
-                    localStorage.getItem("calendriersFSGF") || "{}"
-                );
-                const maintenant = new Date().toISOString();
-
+            if (calendriersAEnregistrer.length > 0) {
                 for (const element of calendriersAEnregistrer) {
                     const planningPropre = nettoyerPourFirestore(element.planning);
                     await updateDoc(
                         doc(db, "calendriers", element.id),
                         { planning: planningPropre }
                     );
-
-                    // Synchroniser immédiatement le cache local pour "Afficher le calendrier"
-                    if (cacheLocal[element.id]) {
-                        cacheLocal[element.id].planning = planningPropre;
-                        cacheLocal[element.id].modifieLe = maintenant;
-                    }
-
                     calendriersEnregistres++;
                 }
-
-                localStorage.setItem("calendriersFSGF", JSON.stringify(cacheLocal));
-                window.dispatchEvent(new Event("calendriersLocauxMisAJour"));
             }
-
 
 
             const bilan =
