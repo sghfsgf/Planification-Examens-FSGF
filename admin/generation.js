@@ -3351,13 +3351,16 @@ async function chargerCalendrier(
     regimeCode,
     sessionCode
 ) {
+
     const session = obtenirSession(sessionCode);
 
     if (!session) {
+
         console.error(
             "❌ Session introuvable :",
             sessionCode
         );
+
         return null;
     }
 
@@ -3372,68 +3375,35 @@ async function chargerCalendrier(
         regimeCode + "_" +
         sessionCode;
 
-    // 1. PRIORITÉ LOCALE : relire le localStorage frais (0 lecture Firestore)
-    try {
-        calendriersLocaux = JSON.parse(
-            localStorage.getItem("calendriersFSGF") || "{}"
-        );
-    } catch (e) {
-        console.warn("⚠️ Erreur lecture localStorage :", e);
-    }
-
     const documentCalendrier =
         calendriersLocaux[idCalendrier];
 
-    if (documentCalendrier && documentCalendrier.planning) {
+    if (!documentCalendrier) {
+
         console.log(
-            "✓ Calendrier chargé depuis localStorage (0 lecture Firestore) :",
+            "ℹ️ Aucun calendrier local enregistré :",
             idCalendrier
         );
 
-        return {
-            ...documentCalendrier.planning,
-            anneeUniversitaire:
-                documentCalendrier.anneeUniversitaire ||
-                anneeUniversitaire
-        };
-    }
-
-    // 2. SECOURS FIRESTORE : 1 seule lecture ciblée si absent du cache local
-    try {
-        const docSnap = await getDoc(doc(db, "calendriers", idCalendrier));
-
-        if (docSnap.exists()) {
-            const dataFirestore = docSnap.data();
-            calendriersLocaux[idCalendrier] = dataFirestore;
-            sauvegarderCalendriersLocaux();
-
-            console.log(
-                "✓ Calendrier importé depuis Firestore (1 lecture) :",
-                idCalendrier
-            );
-
-            return {
-                ...dataFirestore.planning,
-                anneeUniversitaire:
-                    dataFirestore.anneeUniversitaire ||
-                    anneeUniversitaire
-            };
-        }
-    } catch (erreur) {
-        console.error(
-            "❌ Erreur lecture Firestore :",
-            erreur
-        );
+        return null;
     }
 
     console.log(
-        "ℹ️ Aucun calendrier trouvé (ni local ni Firestore) :",
+        "✓ Calendrier local trouvé :",
         idCalendrier
     );
 
-    return null;
-}
+    return {
 
+        ...documentCalendrier.planning,
+
+        anneeUniversitaire:
+            documentCalendrier.anneeUniversitaire ||
+            anneeUniversitaire
+
+    };
+
+}
 
 
 // =====================================================
@@ -3673,7 +3643,7 @@ async function publierCalendrier(idCalendrier) {
                 "mais échec de mise à jour locale."
             );
         }
-    window.dispatchEvent(new Event("calendriersLocauxMisAJour"));
+
         console.log(
             "✓ Calendrier publié dans Firestore :",
             idCalendrier
