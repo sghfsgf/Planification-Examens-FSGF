@@ -1564,7 +1564,6 @@ function tenterAffectationAvecDeplacementMatieres(
     ].forEach(function (select) {
         select.disabled = true;
     });
-
     onSnapshot(
         collection(db, "calendriers"),
 
@@ -1612,6 +1611,7 @@ function tenterAffectationAvecDeplacementMatieres(
             });
         }
     );
+
 })();
 
 /* =================================================
