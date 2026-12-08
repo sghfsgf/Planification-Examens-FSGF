@@ -3673,7 +3673,7 @@ async function publierCalendrier(idCalendrier) {
                 "mais échec de mise à jour locale."
             );
         }
-
+    window.dispatchEvent(new Event("calendriersLocauxMisAJour"));
         console.log(
             "✓ Calendrier publié dans Firestore :",
             idCalendrier
