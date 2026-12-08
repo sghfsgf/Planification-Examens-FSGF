@@ -569,59 +569,79 @@ async function operationCalendrier(type) {
     try {
     if (type === 'afficher' || type === 'regenerer') {
 
-    console.log("ÉTAPE 1 - Début chargement", selection);
+        console.log("ÉTAPE 1 - Début chargement", selection);
 
-    let planning = type === 'afficher'
-        ? await api.chargerCalendrier(...selection)
-        : null;
+        let planning = type === 'afficher'
+            ? await api.chargerCalendrier(...selection)
+            : null;
 
-    console.log("ÉTAPE 2 - Planning chargé :", planning);
-    console.log("ÉTAPE 3 - Courant :", courant());
+        console.log("ÉTAPE 2 - Planning chargé :", planning);
+        console.log("ÉTAPE 3 - Courant :", courant());
 
-    if (!courant()) return;
-
-    if (!planning) {
-
-        console.log("ÉTAPE 4 - Début de construction du planning");
-
-        planning = await api.construireMatricePlanning(
-            selection[0],
-            selection[3]
-        );
+        if (!courant()) return;
 
         if (!planning) {
-            throw new Error('Construction du planning impossible.');
+
+            console.log("ÉTAPE 4 - Début de construction du planning");
+
+            planning = await api.construireMatricePlanning(
+                selection[0],
+                selection[3]
+            );
+
+            if (!planning) {
+                throw new Error('Construction du planning impossible.');
+            }
+
+            console.log("ÉTAPE 5 - Placement des matières communes");
+
+            await api.placerMatieresCommunes(planning);
+
+            console.log("ÉTAPE 6 - Placement des matières spécifiques");
+
+            await api.placerMatieresSpecifiques(planning);
         }
 
-        console.log("ÉTAPE 5 - Placement des matières communes");
+        console.log("ÉTAPE 7 - Vérification du planning :", planning);
 
-        await api.placerMatieresCommunes(planning);
+        if (!courant()) return;
 
-        console.log("ÉTAPE 6 - Placement des matières spécifiques");
+        if (!Array.isArray(planning.filieres) || !planning.filieres.length) {
+            throw new Error('Planning vide ou mal structuré.');
+        }
 
-        await api.placerMatieresSpecifiques(planning);
+        window.planningCalendrierAdmin = planning;
+        etatCalendrier.selection = cle;
+
+        console.log("ÉTAPE 8 - Appel de l'affichage");
+
+        invaliderCalendrier();
+
+        // Préserver l'état déjà enregistré/publié lors d'un simple affichage
+        if (type === 'afficher' && planning.anneeUniversitaire) {
+            const idExistant = "calendrier_" + planning.anneeUniversitaire + "_" + selection.join("_");
+            const cache = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
+            if (cache[idExistant]) {
+                etatCalendrier.savedId = idExistant;
+                etatCalendrier.fingerprint = empreintePlanning();
+                etatCalendrier.dirty = false;
+                etatCalendrier.published = cache[idExistant].statut === "publie";
+            }
+        }
+
+        afficherPlanning(planning);
+        calendrierUI.titre(planning);
+        actualiserActionsCalendrier();
+
+        retourCalendrier(
+            etatCalendrier.published
+                ? 'Calendrier publié affiché (avec locaux si affectés).'
+                : etatCalendrier.savedId
+                    ? 'Calendrier enregistré affiché (avec locaux si affectés).'
+                    : 'Calendrier affiché. Contrôlez puis enregistrez avant de publier.'
+        );
     }
 
-    console.log("ÉTAPE 7 - Vérification du planning :", planning);
-
-    if (!courant()) return;
-
-    if (!Array.isArray(planning.filieres) || !planning.filieres.length) {
-        throw new Error('Planning vide ou mal structuré.');
-    }
-
-    window.planningCalendrierAdmin = planning;
-    etatCalendrier.selection = cle;
-
-    console.log("ÉTAPE 8 - Appel de l'affichage");
-
-    invaliderCalendrier();
-    afficherPlanning(planning);
-    calendrierUI.titre(planning);
-
-    retourCalendrier('Calendrier affiché. Contrôlez puis enregistrez avant de publier.');
-
-}
         
         else if (type === 'enregistrer') {
     const planning = window.planningCalendrierAdmin;
