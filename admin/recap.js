@@ -408,29 +408,37 @@ construireTableauStatistiquesHTML(stats);
 // =====================================================
 // BILAN D'UTILISATION PAR LOCAL (PALMARÈS & ÉQUILIBRAGE)
 // =====================================================
+// =====================================================
+// BILAN D'UTILISATION PAR LOCAL (PALMARÈS & ÉQUILIBRAGE)
+// =====================================================
+
 function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
-    if (!Array.isArray(sallesDisponibles)) sallesDisponibles = [];
+    if (!Array.isArray(sallesDisponibles)) {
+        sallesDisponibles = new Array();
+    }
 
     const conteneur = document.getElementById("tableauRecapLocaux");
     if (!conteneur) return;
 
+    // 1. Style ergonomique (écran + impression)
     if (!document.getElementById("styleBilanLocauxRecap")) {
         const styleBilan = document.createElement("style");
         styleBilan.id = "styleBilanLocauxRecap";
         styleBilan.textContent =
             ".recap-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 16px 0 20px; }" +
-            ".recap-kpi-card { border-radius: 10px; padding: 14px 16px; border: 1px solid #cbd5e1; background: #ffffff; }" +
+            ".recap-kpi-card { border-radius: 10px; padding: 14px 16px; border: 1px solid #cbd5e1; background: #ffffff; box-shadow: 0 2px 5px rgba(15,23,42,0.04); }" +
             ".recap-kpi-titre { font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }" +
             ".recap-kpi-valeur { font-size: 24px; font-weight: 800; }" +
             ".recap-kpi-detail { font-size: 12.5px; margin-top: 4px; }" +
             ".recap-barre-filtres { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; padding: 12px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; }" +
-            ".recap-table-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; overflow-x: auto; }" +
+            ".recap-table-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; overflow-x: auto; box-shadow: 0 2px 8px rgba(15,23,42,0.05); }" +
             ".recap-table-bilan { width: 100%; border-collapse: collapse; }" +
             ".recap-table-bilan thead th { background: #163A5F; color: #ffffff; font-weight: 600; padding: 12px 14px; text-align: center; }" +
             ".recap-table-bilan tbody tr { border-bottom: 1px solid #e2e8f0; }" +
             ".recap-table-bilan tbody tr:nth-child(even) { background: #f8fafc; }" +
+            ".recap-table-bilan tbody tr:hover { background: #eff6ff; }" +
             ".recap-table-bilan td { padding: 10px 14px; vertical-align: middle; }" +
-            "@media print { .recap-barre-filtres, .recap-barre-progression { display: none !important; } }";
+            "@media print { .recap-barre-filtres, .recap-barre-progression { display: none !important; } .recap-table-bilan thead th { background: #e2e8f0 !important; color: #0f172a !important; } }";
         document.head.appendChild(styleBilan);
     }
 
@@ -453,18 +461,26 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
             c.statut === "publie";
     });
 
+    // 2. Catalogue des locaux
     const mapInfosSalles = new Map();
     sallesDisponibles.forEach(function (s) {
         mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
     });
 
-    const occupations = [];
+    const occupations = new Array();
 
     for (const calendrier of calendriersFiltres) {
-        const filieres = Array.isArray(calendrier.planning?.filieres) ? calendrier.planning.filieres : [];
+        const filieres = Array.isArray(calendrier.planning?.filieres)
+            ? calendrier.planning.filieres
+            : new Array();
+
         for (const filiere of filieres) {
-            const amphisBruts = Array.isArray(filiere.amphis) ? filiere.amphis : [];
-            const locaux = amphisBruts.map(function (l) { return String(l).trim(); }).filter(Boolean);
+            const amphisBruts = Array.isArray(filiere.amphis)
+                ? filiere.amphis
+                : new Array();
+            const locaux = amphisBruts
+                .map(function (l) { return String(l).trim(); })
+                .filter(Boolean);
 
             locaux.forEach(function (local) {
                 const cleNorm = local.replace(/\s+/g, "");
@@ -478,7 +494,10 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
                 }
             });
 
-            const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
+            const cellules = Array.isArray(filiere.cellules)
+                ? filiere.cellules
+                : new Array();
+
             for (const cellule of cellules) {
                 if (cellule.estOccupee !== true) continue;
                 occupations.push({
@@ -496,6 +515,7 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
         return;
     }
 
+    // 3. Calculs par créneau et par local
     const creneauxSession = new Set(occupations.map(function (o) { return o.date + "||" + o.creneau; }));
     const totalCreneaux = creneauxSession.size;
 
@@ -553,6 +573,7 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
                 a.code.replace(/\s+/g, "").localeCompare(b.code.replace(/\s+/g, ""), "fr", { numeric: true });
         });
 
+    // 4. Indicateurs globaux (KPI)
     const totalCapacite = bilanLocaux.reduce(function (s, l) { return s + l.capacite; }, 0);
     const totalOccupations = bilanLocaux.reduce(function (s, l) { return s + l.nbOccupes; }, 0);
     const totalPossibles = bilanLocaux.length * totalCreneaux;
@@ -560,39 +581,45 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
     const nbForteSollicitation = bilanLocaux.filter(function (l) { return l.etatCode === "forte"; }).length;
     const nbSousUtilises = bilanLocaux.filter(function (l) { return l.etatCode === "sous" || l.etatCode === "inutilise"; }).length;
 
+    // 5. Construction des lignes du tableau
     const lignesHTML = bilanLocaux.map(function (local) {
         const typeLibelle = local.categorie === "amphi" ? "Amphi" : "Salle";
         const couleurBarre = local.taux >= 75 ? "#eab308" : (local.taux < 30 ? "#22c55e" : "#3b82f6");
 
-        return "<tr data-categorie='" + local.categorie + "' data-etat='" + local.etatCode + "'>" +
-            "<td style='text-align:left;'><strong>" + echapperHTML(local.code) + "</strong></td>" +
-            "<td style='text-align:center;'>" + typeLibelle + "</td>" +
-            "<td style='text-align:center;'>" + (local.capacite ? local.capacite + " places" : "—") + "</td>" +
-            "<td style='text-align:center;font-weight:600;'>" + local.nbOccupes + " / " + totalCreneaux + "</td>" +
-            "<td style='text-align:center;'>" + local.nbLibres + "</td>" +
-            "<td style='text-align:center;font-weight:700;'>" + local.taux + " %" +
-                "<div class='recap-barre-progression' style='width:100%;max-width:90px;height:6px;background:#e2e8f0;border-radius:4px;margin:4px auto 0;overflow:hidden;'>" +
-                    "<div style='width:" + local.taux + "%;height:100%;background:" + couleurBarre + ";'></div>" +
-                "</div>" +
-            "</td>" +
-            "<td style='text-align:center;" + local.styleEtat + "'>" + local.etatLibelle + "</td>" +
-        "</tr>";
+        return (
+            "<tr data-categorie='" + local.categorie + "' data-etat='" + local.etatCode + "'>" +
+                "<td style='text-align:left;'><strong>" + echapperHTML(local.code) + "</strong></td>" +
+                "<td style='text-align:center;'>" + typeLibelle + "</td>" +
+                "<td style='text-align:center;'>" + (local.capacite ? local.capacite + " places" : "—") + "</td>" +
+                "<td style='text-align:center;font-weight:600;'>" + local.nbOccupes + " / " + totalCreneaux + "</td>" +
+                "<td style='text-align:center;'>" + local.nbLibres + "</td>" +
+                "<td style='text-align:center;font-weight:700;'>" +
+                    local.taux + " %" +
+                    "<div class='recap-barre-progression' style='width:100%;max-width:90px;height:6px;background:#e2e8f0;border-radius:4px;margin:4px auto 0;overflow:hidden;'>" +
+                        "<div style='width:" + local.taux + "%;height:100%;background:" + couleurBarre + ";'></div>" +
+                    "</div>" +
+                "</td>" +
+                "<td style='text-align:center;" + local.styleEtat + "'>" + local.etatLibelle + "</td>" +
+            "</tr>"
+        );
     }).join("");
 
+    // 6. Rendu complet dans la page
     conteneur.innerHTML =
         "<h4 style='margin-top:26px;color:#163A5F;'>🏢 Bilan d'utilisation par local — " + echapperHTML(session) + " (" + echapperHTML(annee) + ")</h4>" +
+
         "<div class='recap-kpi-grid'>" +
             "<div class='recap-kpi-card' style='border-left:4px solid #163A5F;'>" +
-                "<div class='recap-kpi-titre' style='color:#64748b;'>Taux d'occupation global</div>" +
-                "<div class='recap-kpi-valeur' style='color:#163A5F;'>" + tauxGlobalParc + " %</div>" +
-                "<div class='recap-kpi-detail' style='color:#475569;'>" + totalOccupations + " / " + totalPossibles + " créneaux-locaux</div>" +
-            "</div>" +
-            "<div class='recap-kpi-card' style='border-left:4px solid #3b82f6;'>" +
-                "<div class='recap-kpi-titre' style='color:#64748b;'>Parc analysé</div>" +
-                "<div class='recap-kpi-valeur' style='color:#1e3a8a;'>" + bilanLocaux.length + " locaux</div>" +
-                "<div class='recap-kpi-detail' style='color:#475569;'>Capacité totale : " + totalCapacite + " places</div>" +
-            "</div>" +
-            "<div class='recap-kpi-card' style='background:#fefce8;border-color:#fde047;border-left:4px solid #eab308;'>" +
+"Taux d'occupation global" +
+"" + tauxGlobalParc + " %" +
+"" + totalOccupations + " / " + totalPossibles + " créneaux-locaux" +
+"" +
+"" +
+"Parc analysé" +
+"" + bilanLocaux.length + " locaux" +
+"Capacité totale : " + totalCapacite + " places" +
+"" +
+"" +
 "Forte sollicitation (≥ 75 %)" +
 "" + nbForteSollicitation + " local/aux" +
 "À surveiller" +
@@ -640,6 +667,7 @@ bilanLocaux.length + " local/aux affiché(s)" +
 "" + lignesHTML + "" +
 "" +
 "";
+// 7. Filtrage dynamique
 const selType = document.getElementById("filtreTypeBilanLocaux");
 const selEtat = document.getElementById("filtreEtatBilanLocaux");
 const compteur = document.getElementById("compteurBilanLocaux");
