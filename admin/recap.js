@@ -378,34 +378,6 @@ lignesHTML +
 ""
 );
 }
-function afficherStatistiquesRecap(matieres) {
-const zone = obtenirZoneStatistiquesRecap();
-const annee = selectAnneeRecap.value;
-const semestre = selectSemestreRecap.value;
-const regime = selectRegimeRecap.value;
-const session = selectSessionRecap.value;
-dernieresStatistiques = null;
-if (!annee || !semestre || !regime || !session) {
-zone.innerHTML = "";
-return;
-}
-if (matieres === null) {
-zone.innerHTML = "Impossible de charger la collection « matieres ».";
-return;
-}
-const stats = calculerStatistiquesMatieres(matieres, { annee, semestre, regime, session });
-if (stats.lignes.length === 0) {
-zone.innerHTML =
-"📊 Matières de la session" +
-"Aucune matière trouvée dans la collection « matieres » pour ces critères.";
-return;
-}
-dernieresStatistiques = stats;
-zone.innerHTML =
-"📊 Matières de la session" +
-construireTableauStatistiquesHTML(stats);
-}
-
 
 // =====================================================
 // BILAN D'UTILISATION PAR LOCAL (5 COLONNES : PALMARÈS)
