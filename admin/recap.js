@@ -405,17 +405,31 @@ zone.innerHTML =
 "📊 Matières de la session" +
 construireTableauStatistiquesHTML(stats);
 }
-// =====================================================
-// BILAN D'UTILISATION PAR LOCAL (PALMARÈS & ÉQUILIBRAGE)
-// =====================================================
+
+
 // =====================================================
 // BILAN D'UTILISATION PAR LOCAL (5 COLONNES : PALMARÈS)
+// Compte tous les créneaux de la session (y compris vides)
 // =====================================================
 
 function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
     const listeSalles = Array.isArray(sallesDisponibles) ? sallesDisponibles : new Array();
     const conteneur = document.getElementById("tableauRecapLocaux");
     if (!conteneur) return;
+
+    // Style ergonomique dédié (écran + impression)
+    if (!document.getElementById("styleBilanLocauxErgonomie")) {
+        const style = document.createElement("style");
+        style.id = "styleBilanLocauxErgonomie";
+        style.textContent =
+            "#tableBilanLocaux { width: 100%; border-collapse: collapse; background: #ffffff; font-size: 14px; }" +
+            "#tableBilanLocaux thead th { background: #f4b084; color: #0f172a; font-weight: 700; padding: 11px 14px; border: 1px solid #64748b; text-align: center; position: sticky; top: 0; z-index: 1; }" +
+            "#tableBilanLocaux tbody tr:nth-child(even) { background-color: #f8fafc; }" +
+            "#tableBilanLocaux tbody tr:hover { background-color: #eff6ff !important; transition: background-color 0.15s ease; }" +
+            "#tableBilanLocaux td { padding: 9px 14px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; }" +
+            "@media print { .no-print, .barre-taux-print-hide { display: none !important; } #tableBilanLocaux th, #tableBilanLocaux td { padding: 6px 10px !important; font-size: 11pt !important; border: 1px solid #64748b !important; } }";
+        document.head.appendChild(style);
+    }
 
     const annee = selectAnneeRecap.value;
     const semestre = selectSemestreRecap.value;
@@ -447,6 +461,7 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
     });
 
     const occupations = new Array();
+    const creneauxSession = new Set();
 
     for (const calendrier of calendriersFiltres) {
         const filieres = Array.isArray(calendrier.planning?.filieres)
@@ -478,10 +493,18 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
                 : new Array();
 
             for (const cellule of cellules) {
+                const dateTxt = cellule.dateAffichage || "";
+                const creneauTxt = (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || "");
+
+                // Enregistrer TOUS les créneaux existants de la grille (même vides)
+                if (dateTxt) {
+                    creneauxSession.add(dateTxt + "||" + creneauTxt);
+                }
+
                 if (cellule.estOccupee !== true) continue;
                 occupations.push({
-                    date: cellule.dateAffichage || "",
-                    creneau: (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || ""),
+                    date: dateTxt,
+                    creneau: creneauTxt,
                     locaux: locaux
                 });
             }
@@ -496,10 +519,7 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
         return;
     }
 
-    // 2. Calculer les créneaux distincts de la session
-    const creneauxSession = new Set(occupations.map(function (o) {
-        return o.date + "||" + o.creneau;
-    }));
+    // 2. Calculer le total réel des créneaux (ex: 4 jours x 3 créneaux = 12)
     const totalCreneaux = creneauxSession.size;
 
     const creneauxParLocal = new Map();
@@ -514,7 +534,7 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
         }
     }
 
-    // 3. Préparer les lignes triées par ordre naturel des locaux (A1, A2, A3, I 1-1...)
+    // 3. Préparer les données triées par ordre naturel des locaux
     const bilanLocaux = Array.from(mapInfosSalles.values())
         .map(function (local) {
             const cleNorm = local.code.replace(/\s+/g, "");
@@ -525,30 +545,36 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
             let etatLibelle = "Utilisation normale";
             let bgEtat = "#dbeafe";
             let colorEtat = "#1e40af";
+            let couleurBarre = "#3b82f6";
 
             if (nbOccupes === 0) {
                 etatLibelle = "Non utilisé";
                 bgEtat = "#f1f5f9";
                 colorEtat = "#475569";
+                couleurBarre = "#94a3b8";
             } else if (taux >= 75) {
                 etatLibelle = "Forte sollicitation";
                 bgEtat = "#fef08a";
                 colorEtat = "#854d0e";
+                couleurBarre = "#eab308";
             } else if (taux < 30) {
                 etatLibelle = "Sous-utilisé";
                 bgEtat = "#dcfce7";
                 colorEtat = "#166534";
+                couleurBarre = "#22c55e";
             }
 
             return {
                 code: local.code,
+                capacite: local.capacite,
                 categorie: local.categorie,
                 nbOccupes: nbOccupes,
                 nbLibres: nbLibres,
                 taux: taux,
                 etatLibelle: etatLibelle,
                 bgEtat: bgEtat,
-                colorEtat: colorEtat
+                colorEtat: colorEtat,
+                couleurBarre: couleurBarre
             };
         })
         .sort(function (a, b) {
@@ -565,17 +591,17 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
     titre.style.cssText = "margin: 24px 0 12px 0; color: #163A5F;";
     conteneur.appendChild(titre);
 
-    // 5. Barre de filtre rapide (masquée à l'impression)
+    // 5. Barre de filtre rapide + compteur (masquée à l'impression)
     const barreFiltre = document.createElement("div");
     barreFiltre.className = "no-print";
-    barreFiltre.style.cssText = "display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; padding:10px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;";
+    barreFiltre.style.cssText = "display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:12px; padding:10px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;";
 
     const labelType = document.createElement("label");
     labelType.style.fontWeight = "600";
     labelType.textContent = "Filtrer par type : ";
 
     const selectType = document.createElement("select");
-    selectType.style.cssText = "margin-left:6px; padding:5px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff;";
+    selectType.style.cssText = "margin-left:6px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;";
     [
         { val: "tous", txt: "Tous (" + bilanLocaux.length + ")" },
         { val: "amphi", txt: "Amphis (" + bilanLocaux.filter(function (l) { return l.categorie === "amphi"; }).length + ")" },
@@ -588,74 +614,93 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
     });
     labelType.appendChild(selectType);
     barreFiltre.appendChild(labelType);
+
+    const compteurBadge = document.createElement("span");
+    compteurBadge.style.cssText = "margin-left:auto; font-weight:600; color:#163A5F;";
+    compteurBadge.textContent = bilanLocaux.length + " local/aux · " + totalCreneaux + " créneaux au total";
+    barreFiltre.appendChild(compteurBadge);
+
     conteneur.appendChild(barreFiltre);
 
-    // 6. Construction du tableau à 5 colonnes (identique à votre maquette)
+    // 6. Conteneur carte arrondie + Tableau à 5 colonnes
     const wrapper = document.createElement("div");
-    wrapper.style.overflowX = "auto";
+    wrapper.style.cssText = "overflow-x:auto; border-radius:8px; border:1px solid #94a3b8; box-shadow:0 2px 6px rgba(15,23,42,0.05);";
 
     const table = document.createElement("table");
     table.id = "tableBilanLocaux";
-    table.style.cssText = "width:100%; border-collapse:collapse; background:#ffffff; border:1px solid #94a3b8;";
 
     const thead = document.createElement("thead");
     const trHead = document.createElement("tr");
-    const entetes = [
+    [
         "Local",
         "Créneaux occupés",
         "Créneaux libres",
         "Taux d'occupation",
         "État"
-    ];
-
-    entetes.forEach(function (texte) {
+    ].forEach(function (texte) {
         const th = document.createElement("th");
         th.textContent = texte;
-        th.style.cssText = "background:#f4b084; color:#0f172a; font-weight:700; padding:10px 14px; border:1px solid #64748b; text-align:center;";
         trHead.appendChild(th);
     });
     thead.appendChild(trHead);
-    table.appendChild(thead);
-
-    const tbody = document.createElement("tbody");
-    bilanLocaux.forEach(function (local) {
-        const tr = document.createElement("tr");
-        tr.dataset.categorie = local.categorie;
-
-        const cellulesDonnees = [
-            { txt: local.code, bold: true },
-            { txt: local.nbOccupes + " parmi " + totalCreneaux, bold: false },
-            { txt: String(local.nbLibres), bold: false },
-            { txt: local.taux + "%", bold: true },
-            { txt: local.etatLibelle, bold: true, bg: local.bgEtat, color: local.colorEtat }
-        ];
-
-        cellulesDonnees.forEach(function (cell) {
-            const td = document.createElement("td");
-            td.textContent = cell.txt;
-            td.style.cssText =
-                "padding:9px 14px; border:1px solid #94a3b8; text-align:center;" +
-                (cell.bold ? " font-weight:700;" : "") +
-                (cell.bg ? " background-color:" + cell.bg + ";" : "") +
-                (cell.color ? " color:" + cell.color + ";" : "");
-            tr.appendChild(td);
-        });
-
-        tbody.appendChild(tr);
-    });
-    table.appendChild(tbody);
-    wrapper.appendChild(table);
-    conteneur.appendChild(wrapper);
-
-    // 7. Action du filtre
-    selectType.addEventListener("change", function () {
-        const val = selectType.value;
-        tbody.querySelectorAll("tr").forEach(function (tr) {
-            tr.style.display = (val === "tous" || tr.dataset.categorie === val) ? "" : "none";
-        });
-    });
-
-    actualiserBoutonsRecap(true);
+table.appendChild(thead);
+const tbody = document.createElement("tbody");
+bilanLocaux.forEach(function (local) {
+const tr = document.createElement("tr");
+tr.dataset.categorie = local.categorie;
+// Colonne 1 : Local (+ capacité discrète si renseignée)
+const tdLocal = document.createElement("td");
+tdLocal.style.fontWeight = "700";
+tdLocal.textContent = local.code;
+if (local.capacite > 0) {
+const spanCap = document.createElement("span");
+spanCap.style.cssText = "display:block; font-size:11.5px; font-weight:400; color:#64748b;";
+spanCap.textContent = local.capacite + " places";
+tdLocal.appendChild(spanCap);
+}
+tr.appendChild(tdLocal);
+// Colonne 2 : Créneaux occupés ("10 parmi 12")
+const tdOccupes = document.createElement("td");
+tdOccupes.textContent = local.nbOccupes + " parmi " + totalCreneaux;
+tr.appendChild(tdOccupes);
+// Colonne 3 : Créneaux libres
+const tdLibres = document.createElement("td");
+tdLibres.textContent = String(local.nbLibres);
+tr.appendChild(tdLibres);
+// Colonne 4 : Taux d'occupation + mini barre visuelle
+const tdTaux = document.createElement("td");
+tdTaux.style.fontWeight = "700";
+tdTaux.textContent = local.taux + "%";
+const barreFond = document.createElement("div");
+barreFond.className = "barre-taux-print-hide";
+barreFond.style.cssText = "width:100%; max-width:85px; height:6px; background:#e2e8f0; border-radius:4px; margin:5px auto 0; overflow:hidden;";
+const barreVal = document.createElement("div");
+barreVal.style.cssText = "width:" + local.taux + "%; height:100%; background:" + local.couleurBarre + ";";
+barreFond.appendChild(barreVal);
+tdTaux.appendChild(barreFond);
+tr.appendChild(tdTaux);
+// Colonne 5 : État (badge coloré)
+const tdEtat = document.createElement("td");
+tdEtat.style.cssText = "font-weight:700; background-color:" + local.bgEtat + "; color:" + local.colorEtat + ";";
+tdEtat.textContent = local.etatLibelle;
+tr.appendChild(tdEtat);
+tbody.appendChild(tr);
+});
+table.appendChild(tbody);
+wrapper.appendChild(table);
+conteneur.appendChild(wrapper);
+// 7. Action du filtre par type
+selectType.addEventListener("change", function () {
+const val = selectType.value;
+let visibles = 0;
+tbody.querySelectorAll("tr").forEach(function (tr) {
+const visible = (val === "tous" || tr.dataset.categorie === val);
+tr.style.display = visible ? "" : "none";
+if (visible) visibles++;
+});
+compteurBadge.textContent = visibles + " local/aux affiché(s) · " + totalCreneaux + " créneaux au total";
+});
+actualiserBoutonsRecap(true);
 }
 
 
