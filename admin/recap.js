@@ -408,154 +408,194 @@ construireTableauStatistiquesHTML(stats);
 // =====================================================
 // BILAN D'UTILISATION PAR LOCAL (PALMARÈS & ÉQUILIBRAGE)
 // =====================================================
-function afficherRecapitulatifLocaux(calendriers, sallesDisponibles = []) {
-const conteneur = document.getElementById("tableauRecapLocaux");
-if (!conteneur) return;
-const annee = selectAnneeRecap.value;
-const semestre = selectSemestreRecap.value;
-const regime = selectRegimeRecap.value;
-const session = selectSessionRecap.value;
-if (!annee || !semestre || !regime || !session) {
-conteneur.innerHTML =
-"Veuillez sélectionner l'année, le semestre, le régime et la session.";
-actualiserBoutonsRecap(false);
-return;
-}
-const calendriersFiltres = calendriers.filter(calendrier =>
-calendrier.anneeUniversitaire === annee &&
-calendrier.semestreCode === semestre &&
-calendrier.regimeCode === regime &&
-calendrier.sessionCode === session &&
-calendrier.statut === "publie"
-);
-const mapInfosSalles = new Map();
-sallesDisponibles.forEach(s => {
-mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
-});
-const occupations = [];
-for (const calendrier of calendriersFiltres) {
-for (const filiere of calendrier.planning?.filieres ?? []) {
-const locaux = (filiere.amphis ?? [])
-.map(local => String(local).trim())
-.filter(Boolean);
-locaux.forEach(local => {
-const cleNorm = local.replace(/\s+/g, "");
-if (!mapInfosSalles.has(cleNorm)) {
-const estAmphi = /^a\s*\d|^amphi/i.test(local);
-mapInfosSalles.set(cleNorm, {
-code: local,
-capacite: 0,
-categorie: estAmphi ? "amphi" : "salle"
-});
-}
-});
-for (const cellule of filiere.cellules ?? []) {
-if (cellule.estOccupee !== true) continue;
-occupations.push({
-date: cellule.dateAffichage ?? "",
-creneau: (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || ""),
-locaux
-});
-}
-}
-}
-if (occupations.length === 0) {
-conteneur.innerHTML = "Aucun examen occupé trouvé pour ces critères.";
-actualiserBoutonsRecap(false);
-return;
-}
-const creneauxSession = new Set(occupations.map(o => ${o.date}||${o.creneau}));
-const totalCreneaux = creneauxSession.size;
-const creneauxParLocal = new Map();
-for (const occupation of occupations) {
-const cleCreneau = ${occupation.date}||${occupation.creneau};
-for (const local of occupation.locaux) {
-const cleNorm = local.replace(/\s+/g, "");
-if (!creneauxParLocal.has(cleNorm)) {
-creneauxParLocal.set(cleNorm, new Set());
-}
-creneauxParLocal.get(cleNorm).add(cleCreneau);
-}
-}
-const bilanLocaux = [...mapInfosSalles.values()]
-.map(local => {
-const cleNorm = local.code.replace(/\s+/g, "");
-const nbOccupes = creneauxParLocal.get(cleNorm)?.size || 0;
-const nbLibres = Math.max(0, totalCreneaux - nbOccupes);
-const taux = totalCreneaux > 0 ? Math.round((nbOccupes / totalCreneaux) * 100) : 0;
-let etatCode = "normal";
-let etatLibelle = "Utilisation équilibrée";
-let styleEtat = "background:#dbeafe;color:#1e40af;font-weight:600;";
-if (nbOccupes === 0) {
-etatCode = "inutilise";
-etatLibelle = "Non sollicité (0 %)";
-styleEtat = "background:#f1f5f9;color:#475569;font-style:italic;";
-} else if (taux >= 75) {
-etatCode = "forte";
-etatLibelle = "Forte sollicitation";
-styleEtat = "background:#fef08a;color:#854d0e;font-weight:700;";
-} else if (taux < 30) {
-etatCode = "sous";
-etatLibelle = "Sous-utilisé";
-styleEtat = "background:#dcfce7;color:#166534;font-weight:600;";
-}
-return {
-...local,
-nbOccupes,
-nbLibres,
-taux,
-etatCode,
-etatLibelle,
-styleEtat
-};
-})
-.sort((a, b) =>
-b.taux - a.taux ||
-a.code.replace(/\s+/g, "").localeCompare(b.code.replace(/\s+/g, ""), "fr", { numeric: true })
-);
-const totalCapacite = bilanLocaux.reduce((s, l) => s + l.capacite, 0);
-const totalOccupations = bilanLocaux.reduce((s, l) => s + l.nbOccupes, 0);
-const totalPossibles = bilanLocaux.length * totalCreneaux;
-const tauxGlobalParc = totalPossibles > 0 ? Math.round((totalOccupations / totalPossibles) * 100) : 0;
-const nbForteSollicitation = bilanLocaux.filter(l => l.etatCode === "forte").length;
-const nbSousUtilises = bilanLocaux.filter(l => l.etatCode === "sous" || l.etatCode === "inutilise").length;
-const lignesHTML = bilanLocaux.map(local => {
-const typeLibelle = local.categorie === "amphi" ? "Amphi" : "Salle";
-const couleurBarre = local.taux >= 75 ? "#eab308" : (local.taux < 30 ? "#22c55e" : "#3b82f6");
-return (
-"" +
-"" + echapperHTML(local.code) + "" +
-"" + typeLibelle + "" +
-"" + (local.capacite ? local.capacite + " places" : "—") + "" +
-"" + local.nbOccupes + " / " + totalCreneaux + "" +
-"" + local.nbLibres + "" +
-"" +
-local.taux + " %" +
-"" +
-"" +
-"" +
-"" +
-"" + local.etatLibelle + "" +
-""
-);
-}).join("");
-conteneur.innerHTML =
-"🏢 Bilan d'utilisation par local — " + echapperHTML(session) + " (" + echapperHTML(annee) + ")" +
-"" +
-"" +
-"Taux d'occupation global" +
-"" + tauxGlobalParc + " %" +
-"" + totalOccupations + " / " + totalPossibles + " créneaux-locaux" +
-"" +
-"" +
-"Parc analysé" +
-"" + bilanLocaux.length + " locaux" +
-"Capacité totale : " + totalCapacite + " places" +
-"" +
-"" +
+function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
+    if (!Array.isArray(sallesDisponibles)) sallesDisponibles = [];
+
+    const conteneur = document.getElementById("tableauRecapLocaux");
+    if (!conteneur) return;
+
+    if (!document.getElementById("styleBilanLocauxRecap")) {
+        const styleBilan = document.createElement("style");
+        styleBilan.id = "styleBilanLocauxRecap";
+        styleBilan.textContent =
+            ".recap-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 16px 0 20px; }" +
+            ".recap-kpi-card { border-radius: 10px; padding: 14px 16px; border: 1px solid #cbd5e1; background: #ffffff; }" +
+            ".recap-kpi-titre { font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }" +
+            ".recap-kpi-valeur { font-size: 24px; font-weight: 800; }" +
+            ".recap-kpi-detail { font-size: 12.5px; margin-top: 4px; }" +
+            ".recap-barre-filtres { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; padding: 12px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; }" +
+            ".recap-table-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; overflow-x: auto; }" +
+            ".recap-table-bilan { width: 100%; border-collapse: collapse; }" +
+            ".recap-table-bilan thead th { background: #163A5F; color: #ffffff; font-weight: 600; padding: 12px 14px; text-align: center; }" +
+            ".recap-table-bilan tbody tr { border-bottom: 1px solid #e2e8f0; }" +
+            ".recap-table-bilan tbody tr:nth-child(even) { background: #f8fafc; }" +
+            ".recap-table-bilan td { padding: 10px 14px; vertical-align: middle; }" +
+            "@media print { .recap-barre-filtres, .recap-barre-progression { display: none !important; } }";
+        document.head.appendChild(styleBilan);
+    }
+
+    const annee = selectAnneeRecap.value;
+    const semestre = selectSemestreRecap.value;
+    const regime = selectRegimeRecap.value;
+    const session = selectSessionRecap.value;
+
+    if (!annee || !semestre || !regime || !session) {
+        conteneur.innerHTML = "<p>Veuillez sélectionner l'année, le semestre, le régime et la session.</p>";
+        actualiserBoutonsRecap(false);
+        return;
+    }
+
+    const calendriersFiltres = calendriers.filter(function (c) {
+        return c.anneeUniversitaire === annee &&
+            c.semestreCode === semestre &&
+            c.regimeCode === regime &&
+            c.sessionCode === session &&
+            c.statut === "publie";
+    });
+
+    const mapInfosSalles = new Map();
+    sallesDisponibles.forEach(function (s) {
+        mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
+    });
+
+    const occupations = [];
+
+    for (const calendrier of calendriersFiltres) {
+        const filieres = Array.isArray(calendrier.planning?.filieres) ? calendrier.planning.filieres : [];
+        for (const filiere of filieres) {
+            const amphisBruts = Array.isArray(filiere.amphis) ? filiere.amphis : [];
+            const locaux = amphisBruts.map(function (l) { return String(l).trim(); }).filter(Boolean);
+
+            locaux.forEach(function (local) {
+                const cleNorm = local.replace(/\s+/g, "");
+                if (!mapInfosSalles.has(cleNorm)) {
+                    const estAmphi = /^a\s*\d|^amphi/i.test(local);
+                    mapInfosSalles.set(cleNorm, {
+                        code: local,
+                        capacite: 0,
+                        categorie: estAmphi ? "amphi" : "salle"
+                    });
+                }
+            });
+
+            const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
+            for (const cellule of cellules) {
+                if (cellule.estOccupee !== true) continue;
+                occupations.push({
+                    date: cellule.dateAffichage || "",
+                    creneau: (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || ""),
+                    locaux: locaux
+                });
+            }
+        }
+    }
+
+    if (occupations.length === 0) {
+        conteneur.innerHTML = "<p>Aucun examen occupé trouvé pour ces critères.</p>";
+        actualiserBoutonsRecap(false);
+        return;
+    }
+
+    const creneauxSession = new Set(occupations.map(function (o) { return o.date + "||" + o.creneau; }));
+    const totalCreneaux = creneauxSession.size;
+
+    const creneauxParLocal = new Map();
+    for (const occupation of occupations) {
+        const cleCreneau = occupation.date + "||" + occupation.creneau;
+        for (const local of occupation.locaux) {
+            const cleNorm = local.replace(/\s+/g, "");
+            if (!creneauxParLocal.has(cleNorm)) {
+                creneauxParLocal.set(cleNorm, new Set());
+            }
+            creneauxParLocal.get(cleNorm).add(cleCreneau);
+        }
+    }
+
+    const bilanLocaux = Array.from(mapInfosSalles.values())
+        .map(function (local) {
+            const cleNorm = local.code.replace(/\s+/g, "");
+            const nbOccupes = creneauxParLocal.get(cleNorm)?.size || 0;
+            const nbLibres = Math.max(0, totalCreneaux - nbOccupes);
+            const taux = totalCreneaux > 0 ? Math.round((nbOccupes / totalCreneaux) * 100) : 0;
+
+            let etatCode = "normal";
+            let etatLibelle = "Utilisation équilibrée";
+            let styleEtat = "background:#dbeafe;color:#1e40af;font-weight:600;";
+
+            if (nbOccupes === 0) {
+                etatCode = "inutilise";
+                etatLibelle = "Non sollicité (0 %)";
+                styleEtat = "background:#f1f5f9;color:#475569;font-style:italic;";
+            } else if (taux >= 75) {
+                etatCode = "forte";
+                etatLibelle = "Forte sollicitation";
+                styleEtat = "background:#fef08a;color:#854d0e;font-weight:700;";
+            } else if (taux < 30) {
+                etatCode = "sous";
+                etatLibelle = "Sous-utilisé";
+                styleEtat = "background:#dcfce7;color:#166534;font-weight:600;";
+            }
+
+            return {
+                code: local.code,
+                capacite: local.capacite,
+                categorie: local.categorie,
+                nbOccupes: nbOccupes,
+                nbLibres: nbLibres,
+                taux: taux,
+                etatCode: etatCode,
+                etatLibelle: etatLibelle,
+                styleEtat: styleEtat
+            };
+        })
+        .sort(function (a, b) {
+            return b.taux - a.taux ||
+                a.code.replace(/\s+/g, "").localeCompare(b.code.replace(/\s+/g, ""), "fr", { numeric: true });
+        });
+
+    const totalCapacite = bilanLocaux.reduce(function (s, l) { return s + l.capacite; }, 0);
+    const totalOccupations = bilanLocaux.reduce(function (s, l) { return s + l.nbOccupes; }, 0);
+    const totalPossibles = bilanLocaux.length * totalCreneaux;
+    const tauxGlobalParc = totalPossibles > 0 ? Math.round((totalOccupations / totalPossibles) * 100) : 0;
+    const nbForteSollicitation = bilanLocaux.filter(function (l) { return l.etatCode === "forte"; }).length;
+    const nbSousUtilises = bilanLocaux.filter(function (l) { return l.etatCode === "sous" || l.etatCode === "inutilise"; }).length;
+
+    const lignesHTML = bilanLocaux.map(function (local) {
+        const typeLibelle = local.categorie === "amphi" ? "Amphi" : "Salle";
+        const couleurBarre = local.taux >= 75 ? "#eab308" : (local.taux < 30 ? "#22c55e" : "#3b82f6");
+
+        return "<tr data-categorie='" + local.categorie + "' data-etat='" + local.etatCode + "'>" +
+            "<td style='text-align:left;'><strong>" + echapperHTML(local.code) + "</strong></td>" +
+            "<td style='text-align:center;'>" + typeLibelle + "</td>" +
+            "<td style='text-align:center;'>" + (local.capacite ? local.capacite + " places" : "—") + "</td>" +
+            "<td style='text-align:center;font-weight:600;'>" + local.nbOccupes + " / " + totalCreneaux + "</td>" +
+            "<td style='text-align:center;'>" + local.nbLibres + "</td>" +
+            "<td style='text-align:center;font-weight:700;'>" + local.taux + " %" +
+                "<div class='recap-barre-progression' style='width:100%;max-width:90px;height:6px;background:#e2e8f0;border-radius:4px;margin:4px auto 0;overflow:hidden;'>" +
+                    "<div style='width:" + local.taux + "%;height:100%;background:" + couleurBarre + ";'></div>" +
+                "</div>" +
+            "</td>" +
+            "<td style='text-align:center;" + local.styleEtat + "'>" + local.etatLibelle + "</td>" +
+        "</tr>";
+    }).join("");
+
+    conteneur.innerHTML =
+        "<h4 style='margin-top:26px;color:#163A5F;'>🏢 Bilan d'utilisation par local — " + echapperHTML(session) + " (" + echapperHTML(annee) + ")</h4>" +
+        "<div class='recap-kpi-grid'>" +
+            "<div class='recap-kpi-card' style='border-left:4px solid #163A5F;'>" +
+                "<div class='recap-kpi-titre' style='color:#64748b;'>Taux d'occupation global</div>" +
+                "<div class='recap-kpi-valeur' style='color:#163A5F;'>" + tauxGlobalParc + " %</div>" +
+                "<div class='recap-kpi-detail' style='color:#475569;'>" + totalOccupations + " / " + totalPossibles + " créneaux-locaux</div>" +
+            "</div>" +
+            "<div class='recap-kpi-card' style='border-left:4px solid #3b82f6;'>" +
+                "<div class='recap-kpi-titre' style='color:#64748b;'>Parc analysé</div>" +
+                "<div class='recap-kpi-valeur' style='color:#1e3a8a;'>" + bilanLocaux.length + " locaux</div>" +
+                "<div class='recap-kpi-detail' style='color:#475569;'>Capacité totale : " + totalCapacite + " places</div>" +
+            "</div>" +
+            "<div class='recap-kpi-card' style='background:#fefce8;border-color:#fde047;border-left:4px solid #eab308;'>" +
 "Forte sollicitation (≥ 75 %)" +
 "" + nbForteSollicitation + " local/aux" +
-"À surveiller pour l'usure" +
+"À surveiller" +
 "" +
 "" +
 "Sous-utilisés (< 30 %)" +
@@ -567,8 +607,8 @@ conteneur.innerHTML =
 "Type de local : " +
 "" +
 "Tous (" + bilanLocaux.length + ")" +
-"Amphis (" + bilanLocaux.filter(l => l.categorie === "amphi").length + ")" +
-"Salles (" + bilanLocaux.filter(l => l.categorie === "salle").length + ")" +
+"Amphis (" + bilanLocaux.filter(function (l) { return l.categorie === "amphi"; }).length + ")" +
+"Salles (" + bilanLocaux.filter(function (l) { return l.categorie === "salle"; }).length + ")" +
 "" +
 "" +
 "État d'utilisation : " +
@@ -607,7 +647,7 @@ function filtrerBilan() {
 const typeVal = selType?.value || "tous";
 const etatVal = selEtat?.value || "tous";
 let visibles = 0;
-conteneur.querySelectorAll("#tableBilanLocaux tbody tr").forEach(tr => {
+conteneur.querySelectorAll("#tableBilanLocaux tbody tr").forEach(function (tr) {
 const okType = typeVal === "tous" || tr.dataset.categorie === typeVal;
 const okEtat = etatVal === "tous" || tr.dataset.etat === etatVal;
 if (okType && okEtat) {
