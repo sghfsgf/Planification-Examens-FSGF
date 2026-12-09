@@ -1849,7 +1849,6 @@ document.addEventListener("click", function (evenement) {
                 "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js"
             );
 
-            );
             const { app } = await import("../firebase-config.js");
             const db = getFirestore(app);
 
