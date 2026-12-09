@@ -160,6 +160,34 @@ function formaterDateLongue(date) {
 // =====================================================
 // Construire le tableau HTML du calendrier
 // ===================================================
+function normaliserDateCellule(valeur) {
+    if (!valeur) return null;
+    if (valeur instanceof Date) return isNaN(valeur.getTime()) ? null : valeur;
+    if (typeof valeur === "object" && typeof valeur.toDate === "function") {
+        const d = valeur.toDate();
+        return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof valeur === "object" && Number.isInteger(valeur.seconds)) {
+        const d = new Date(valeur.seconds * 1000);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof valeur === "string") {
+        const str = valeur.trim();
+        // Format JJ/MM/AAAA ou JJ-MM-AAAA (ex: "04/01/2027")
+        const matchFR = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (matchFR) {
+            return new Date(Number(matchFR[3]), Number(matchFR[2]) - 1, Number(matchFR[1]));
+        }
+        // Format ISO AAAA-MM-JJ (ex: "2027-01-04...")
+        const matchISO = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (matchISO) {
+            return new Date(Number(matchISO[1]), Number(matchISO[2]) - 1, Number(matchISO[3]));
+        }
+        const d = new Date(str);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    return null;
+}
 
 function construireTableauCalendrier(planning) {
 
@@ -193,27 +221,15 @@ function construireTableauCalendrier(planning) {
 
     cellules.forEach(function (cellule) {
 
-        let dateCellule = cellule.date;
+        const dateCellule = normaliserDateCellule(
+            cellule.date || cellule.dateAffichage
+        );
 
-        // Timestamp Firestore → Date JavaScript
-        if (
-            dateCellule &&
-            typeof dateCellule.toDate === "function"
-        ) {
-            dateCellule = dateCellule.toDate();
-        }
-
-        // Autre format → Date JavaScript
-        else if (
-            !(dateCellule instanceof Date)
-        ) {
-            dateCellule = new Date(dateCellule);
-        }
-
-        if (isNaN(dateCellule.getTime())) {
+        if (!dateCellule) {
             console.warn(
                 "⚠️ Date invalide :",
-                cellule.date
+                cellule.date,
+                cellule.dateAffichage
             );
             return;
         }
@@ -248,6 +264,7 @@ function construireTableauCalendrier(planning) {
         groupe.cellules.push(cellule);
 
     });
+
 
     // -------------------------------------------------
     // Créer le tableau
