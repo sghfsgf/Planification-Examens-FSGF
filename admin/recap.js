@@ -378,7 +378,60 @@ lignesHTML +
 ""
 );
 }
+function afficherStatistiquesRecap(matieres) {
+    const zone = obtenirZoneStatistiquesRecap();
 
+    const annee = selectAnneeRecap.value;
+    const semestre = selectSemestreRecap.value;
+    const regime = selectRegimeRecap.value;
+    const session = selectSessionRecap.value;
+
+    dernieresStatistiques = null;
+
+    if (!annee || !semestre || !regime || !session) {
+        zone.innerHTML = "";
+        return;
+    }
+
+    if (matieres === null) {
+        zone.innerHTML =
+            "<p>Impossible de charger la collection « matieres » (voir la console).</p>";
+        return;
+    }
+
+    const stats = calculerStatistiquesMatieres(
+        matieres,
+        { annee, semestre, regime, session }
+    );
+
+    const notes = stats.criteresAppliques
+        .map(critere =>
+            `${echapperHTML(critere.nom)} : ${critere.applique ? "filtré" : "champ absent, ignoré"}`
+        )
+        .join(" · ");
+
+    if (stats.lignes.length === 0) {
+        zone.innerHTML = `
+            <h4>📊 Matières de la session</h4>
+            <p>Aucune matière trouvée dans la collection « matieres » pour ces critères.</p>
+            <p><small>Critères appliqués — ${notes}</small></p>
+        `;
+        return;
+    }
+
+    dernieresStatistiques = stats;
+
+    zone.innerHTML = `
+        <h4>📊 Matières de la session</h4>
+        ${construireTableauStatistiquesHTML(stats)}
+        <p><small>
+            Source : collection « matieres » (matières distinctes par niveau et filière).<br>
+            Critères appliqués — ${notes}
+        </small></p>
+    `;
+
+    console.log("📊 Matières de la session :", stats);
+}
 // =====================================================
 // BILAN D'UTILISATION PAR LOCAL (5 COLONNES : PALMARÈS)
 // Compte tous les créneaux de la session (y compris vides)
