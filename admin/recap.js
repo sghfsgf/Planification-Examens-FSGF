@@ -635,8 +635,8 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
     titre.textContent = "🏢 Bilan d'utilisation par local — " + session + " (" + annee + ")";
     titre.style.cssText = "margin:0; color:#163A5F;";
 
-    blocGaucheTitre.appendChild(badgeResume);
     blocGaucheTitre.appendChild(titre);
+    blocGaucheTitre.appendChild(badgeResume);
     barreTitre.appendChild(blocGaucheTitre);
 
     const infoTri = document.createElement("span");
