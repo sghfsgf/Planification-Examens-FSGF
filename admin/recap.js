@@ -610,11 +610,42 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles) {
             );
         });
 
-    // 4. Titre de section
+       // 4. En-tête de section avec résumé des salles et amphis exploités
+    const nbSallesExploitees = bilanLocaux.filter(function (l) {
+        return l.categorie === "salle" && l.nbOccupes > 0;
+    }).length;
+
+    const nbAmphisExploites = bilanLocaux.filter(function (l) {
+        return l.categorie === "amphi" && l.nbOccupes > 0;
+    }).length;
+
+    const barreTitre = document.createElement("div");
+    barreTitre.style.cssText = "display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin:20px 0 10px 0;";
+
+    const blocGaucheTitre = document.createElement("div");
+    blocGaucheTitre.style.cssText = "display:flex; flex-wrap:wrap; align-items:center; gap:10px;";
+
+    const badgeResume = document.createElement("span");
+    badgeResume.style.cssText = "background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:5px 12px; border-radius:6px; font-weight:700; font-size:13.5px;";
+    badgeResume.textContent =
+        "Résumé : Salle(s) exploitée(s) : " + nbSallesExploitees +
+        " | Amphi(s) exploité(s) : " + nbAmphisExploites;
+
     const titre = document.createElement("h4");
     titre.textContent = "🏢 Bilan d'utilisation par local — " + session + " (" + annee + ")";
-    titre.style.cssText = "margin: 24px 0 12px 0; color: #163A5F;";
-    conteneur.appendChild(titre);
+    titre.style.cssText = "margin:0; color:#163A5F;";
+
+    blocGaucheTitre.appendChild(badgeResume);
+    blocGaucheTitre.appendChild(titre);
+    barreTitre.appendChild(blocGaucheTitre);
+
+    const infoTri = document.createElement("span");
+    infoTri.className = "no-print";
+    infoTri.style.cssText = "font-size:13px; color:#64748b; font-weight:600;";
+    infoTri.textContent = bilanLocaux.length + " local/aux · " + totalCreneaux + " créneaux (cliquer sur un en-tête pour trier)";
+    barreTitre.appendChild(infoTri);
+
+    conteneur.appendChild(barreTitre);
 
     // 5. Barre de filtre rapide + compteur (masquée à l'impression)
     const barreFiltre = document.createElement("div");
