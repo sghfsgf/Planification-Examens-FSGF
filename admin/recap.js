@@ -786,7 +786,7 @@ function afficherRecapitulatifLocaux(calendriers, sallesDisponibles = []) {
     );
 
     const styleOccupe = "background:#fee2e2;color:#991b1b;font-weight:600;text-align:center;";
-    const styleVide = "background:#dcfce7;color:#166534;text-align:center;";
+    const styleVide = "background:#ffffff;color:#166534;text-align:center;";
     const styleTotalVides = "background:#f1f5f9;color:#163A5F;font-weight:700;text-align:center;";
 
     // Calcul du total des places et locaux vides par créneau (pour la ligne de synthèse du bas)
