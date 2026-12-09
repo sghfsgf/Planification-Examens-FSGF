@@ -2398,7 +2398,7 @@ document.addEventListener("click", async function (evenement) {
                     } else {
                         creneauxLibres.push(cr.cle);
                         td.textContent = "Libre";
-                        td.style.setProperty("background-color", "#a3dbff", "important");
+                        td.style.setProperty("background-color", "#ffffff", "important");
                         td.style.setProperty("color", "#0f172a", "important");
                         td.style.textAlign = "center";
                     }
@@ -2448,7 +2448,7 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
         enteteOccupation.innerHTML =
             '<h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">🏢 Détail d\'occupation par local — ' + libelleSession + ' (' + annee + ')</h3>' +
               '<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">' +
-              '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #a3dbff; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span><strong>Libre</strong> : local disponible</span>' +
+              '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #ffffff; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span><strong>Libre</strong> : local disponible</span>' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #bfbfbf; border: 1px solid #737373; border-radius: 3px; display: inline-block;"></span><strong>Indisponible</strong> : local fermé / hors service</span>' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span><strong>Occupé (&lt; 85 %)</strong> : remplissage normal</span>' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fef08a; border: 1px solid #eab308; border-radius: 3px; display: inline-block;"></span><strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale</span>' +
