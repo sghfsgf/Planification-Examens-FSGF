@@ -911,7 +911,6 @@ chargerSallesRecap()
 const sourceFiltres = sessionsFirestore ?? calendriers;
 initialiserFiltreAnneeRecap(sourceFiltres);
 function actualiserRecapitulatif() {
-afficherStatistiquesRecap(matieres);
 afficherRecapitulatifLocaux(calendriers, sallesDisponibles);
 }
 selectAnneeRecap?.addEventListener("change", () => {
