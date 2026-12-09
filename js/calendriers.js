@@ -459,15 +459,6 @@ function formaterDateDepuisObjet(valeur) {
     return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
     
-function formaterDateDepuisObjet(date) {
-const texte = date.toLocaleDateString("fr-FR", {
-weekday: "long",
-day: "numeric",
-month: "long",
-year: "numeric"
-});
-return texte.charAt(0).toUpperCase() + texte.slice(1);
-}
 function mettreAJourSessions() {
 if (!sessionsPretes) return;
 const ancienneValeur = selectSession.value;
