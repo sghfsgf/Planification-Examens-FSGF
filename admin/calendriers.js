@@ -1707,3 +1707,215 @@ document.addEventListener("click", function (evenement) {
     afficherPlanning(planning);
     retourCalendrier(`✅ Filière "${codeFiliere}" supprimée. Cliquez sur "Enregistrer" puis "Publier" pour sauvegarder.`);
 });
+/* =====================================================
+   MODE SUPPRESSION DE MATIÈRE PAR DOUBLE-CLIC SUR LE CALENDRIER
+   (Bouton après Imprimer · Confirmation Oui/Non · Local + Firestore)
+===================================================== */
+(function installerModeSuppressionMatiereDoubleClic() {
+    let modeSuppressionActif = false;
+
+    // 1. Style visuel quand le mode suppression est activé (et masqué à l'impression)
+    const styleMode = document.createElement("style");
+    styleMode.textContent = `
+        body.mode-suppression-matiere #calendriers-admin .tableau-calendrier td.cellule-calendrier-modifiable:hover {
+            background-color: #fee2e2 !important;
+            outline: 2px solid #dc2626 !important;
+            cursor: not-allowed !important;
+        }
+        @media print {
+            #btnModeSupprimerMatiere {
+                display: none !important;
+            }
+        }
+    `;
+    document.head.appendChild(styleMode);
+
+    // 2. Créer et insérer le bouton juste après "Imprimer"
+    function creerBouton() {
+        const btnPublier = document.getElementById("btnPublierCalendrierAdmin");
+        const conteneurBoutons = btnPublier?.parentNode;
+        if (!conteneurBoutons || document.getElementById("btnModeSupprimerMatiere")) return;
+
+        // Chercher le bouton Imprimer dans la même barre d'actions
+        const boutonImprimer =
+            document.getElementById("btnImprimerCalendrierAdmin") ||
+            Array.from(conteneurBoutons.querySelectorAll("button")).find(b =>
+                b.textContent.includes("Imprimer")
+            );
+
+        const cibleInsertion = boutonImprimer || btnPublier;
+
+        const btn = document.createElement("button");
+        btn.id = "btnModeSupprimerMatiere";
+        btn.type = "button";
+        btn.textContent = "🗑 Supprimer une matière";
+        btn.style.cssText = "margin-left:8px; background:#dc2626; color:#ffffff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:600;";
+        cibleInsertion.parentNode.insertBefore(btn, cibleInsertion.nextSibling);
+
+        btn.addEventListener("click", function () {
+            if (!window.planningCalendrierAdmin) {
+                alert("⚠️ Veuillez d'abord afficher un calendrier avant d'activer la suppression.");
+                return;
+            }
+            modeSuppressionActif = !modeSuppressionActif;
+            document.body.classList.toggle("mode-suppression-matiere", modeSuppressionActif);
+
+            if (modeSuppressionActif) {
+                btn.textContent = "✖ Quitter le mode suppression";
+                btn.style.background = "#d97706";
+                retourCalendrier("🗑 Mode suppression actif : DOUBLE-CLIQUEZ sur une matière dans le tableau pour la supprimer.");
+            } else {
+                btn.textContent = "🗑 Supprimer une matière";
+                btn.style.background = "#dc2626";
+                retourCalendrier("Mode suppression désactivé.");
+            }
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", creerBouton);
+    } else {
+        creerBouton();
+    }
+
+    // 3. Écouter le DOUBLE-CLIC sur une cellule matière
+    document.addEventListener("dblclick", async function (evenement) {
+        if (!modeSuppressionActif) return;
+
+        const td = evenement.target.closest("#calendriers-admin .tableau-calendrier td.cellule-calendrier-modifiable");
+        if (!td) return;
+
+        evenement.preventDefault();
+        evenement.stopPropagation();
+
+        const planning = window.planningCalendrierAdmin;
+        if (!planning || !Array.isArray(planning.filieres)) return;
+
+        const codeFiliere = td.dataset.filiere;
+        const indexCellule = Number(td.dataset.index);
+        const filiere = planning.filieres.find(f => f.filiereCode === codeFiliere);
+        const cellule = filiere?.cellules?.[indexCellule];
+
+        if (!cellule || !cellule.estOccupee || !cellule.matiereLibelle) {
+            return; // Cellule déjà vide
+        }
+
+        const nomMatiere = cellule.matiereLibelle;
+        const estCommune = cellule.estCommune === true;
+
+        // Confirmation Oui / Non
+        const messageConfirmation = estCommune
+            ? `⚠️ "${nomMatiere}" est une MATIÈRE COMMUNE.\n\nVoulez-vous vraiment la supprimer de TOUTES les filières concernées (en local et dans Firestore) ?`
+            : `⚠️ Voulez-vous vraiment supprimer la matière "${nomMatiere}" de la filière "${codeFiliere}" (en local et dans Firestore) ?`;
+
+        if (!confirm(messageConfirmation)) {
+            return;
+        }
+
+        try {
+            // 4. Vider la/les cellule(s) dans l'objet planning
+            if (estCommune) {
+                planning.filieres.forEach(f => {
+                    (f.cellules || []).forEach(c => {
+                        if (c.estOccupee && c.matiereLibelle === nomMatiere) {
+                            c.estOccupee = false;
+                            c.estCommune = false;
+                            c.matiereLibelle = "";
+                        }
+                    });
+                });
+                if (Array.isArray(planning.matieresCommunes)) {
+                    planning.matieresCommunes = planning.matieresCommunes.filter(
+                        m => m.matiereLibelle !== nomMatiere
+                    );
+                }
+            } else {
+                cellule.estOccupee = false;
+                cellule.estCommune = false;
+                cellule.matiereLibelle = "";
+                if (Array.isArray(planning.matieresSpecifiques)) {
+                    planning.matieresSpecifiques = planning.matieresSpecifiques.filter(
+                        m => !(m.matiereLibelle === nomMatiere && m.filiereCode === codeFiliere)
+                    );
+                }
+            }
+
+            // 5. Enregistrer en local (via le moteur existant)
+            const api = window.generationExamens;
+            const resSauvegarde = await api.enregistrerCalendrier(clonerPlanning(planning));
+
+            // 6. Synchroniser avec Firestore (calendriers + collection matieres)
+            const { getFirestore, doc, updateDoc, collection, query, where, getDocs, deleteDoc } = await import(
+                "https://gstatic.com"
+            );
+            const { app } = await import("../firebase-config.js");
+            const db = getFirestore(app);
+
+            if (resSauvegarde?.id) {
+                const cache = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
+                const etaitPublie = etatCalendrier.published || cache[resSauvegarde.id]?.statut === "publie";
+
+                if (etaitPublie) {
+                    await api.publierCalendrier(resSauvegarde.id);
+                    etatCalendrier.published = true;
+                }
+
+                // Nettoyer les éventuels undefined avant mise à jour Firestore
+                const planningPropre = JSON.parse(JSON.stringify(planning));
+                await updateDoc(doc(db, "calendriers", resSauvegarde.id), {
+                    planning: planningPropre,
+                    modifieLe: new Date().toISOString()
+                });
+
+                etatCalendrier.savedId = resSauvegarde.id;
+                etatCalendrier.fingerprint = empreintePlanning();
+                etatCalendrier.dirty = false;
+            }
+
+            // Supprimer également la matière dans la collection Firestore "matieres" et en mémoire
+            const semestreActuel = document.getElementById("semestreCalendrierAdmin")?.value || "";
+            const regimeActuel = document.getElementById("regimeCalendrierAdmin")?.value || "";
+
+            const contraintes = [
+                where("niveauCode", "==", planning.niveauCode),
+                where("matiereLibelle", "==", nomMatiere)
+            ];
+            if (!estCommune) {
+                contraintes.push(where("filiereCode", "==", codeFiliere));
+            }
+
+            const snapMat = await getDocs(query(collection(db, "matieres"), ...contraintes));
+            for (const d of snapMat.docs) {
+                const data = d.data();
+                if ((!semestreActuel || data.semestreCode === semestreActuel) &&
+                    (!regimeActuel || data.regimeCode === regimeActuel)) {
+                    await deleteDoc(d.ref);
+                }
+            }
+
+            // Mettre à jour la mémoire locale de generation.js
+            const donneesMoteur = api.obtenirDonnees?.();
+            if (donneesMoteur && Array.isArray(donneesMoteur.matieres)) {
+                donneesMoteur.matieres = donneesMoteur.matieres.filter(m =>
+                    !(
+                        m.niveauCode === planning.niveauCode &&
+                        m.matiereLibelle === nomMatiere &&
+                        (estCommune || m.filiereCode === codeFiliere) &&
+                        (!semestreActuel || m.semestreCode === semestreActuel) &&
+                        (!regimeActuel || m.regimeCode === regimeActuel)
+                    )
+                );
+            }
+
+            // 7. Rafraîchir l'affichage du tableau
+            window.planningCalendrierAdmin = planning;
+            afficherPlanning(planning);
+            actualiserActionsCalendrier();
+            retourCalendrier(`✅ Matière "${nomMatiere}" supprimée et synchronisée (local + Firestore).`);
+
+        } catch (erreur) {
+            console.error("❌ Erreur lors de la suppression de la matière :", erreur);
+            alert("❌ Erreur lors de la mise à jour : " + erreur.message);
+        }
+    });
+})();
