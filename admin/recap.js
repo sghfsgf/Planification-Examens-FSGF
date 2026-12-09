@@ -3,7 +3,7 @@
 // - Lecture des calendriers publiés (Firestore, collection "calendriers")
 // - Lecture des matières (Firestore, collection "matieres")
 // - Filtres : Année universitaire | Semestre | Régime | Session
-// - Statistiques : nombre de matières de la session par niveau et filière
+// - Statistiques : nombre de matières par niveau et filière
 // - Bilan d'utilisation par local (Palmarès & Équilibrage), Excel, PDF, Impression
 // =====================================================
 
@@ -13,12 +13,10 @@ import {
     getFirestore,
     collection,
     getDocs
-} from "https://gstatic.com";
+} from "https://gstatic.com" + "/firebasejs/12.7.0/firebase-firestore.js";
 
-// Initialisation de Firestore
 const db = getFirestore(app);
 
-// Références aux collections
 const calendriersRef = collection(db, "calendriers");
 const matieresRef = collection(db, "matieres");
 const sallesRef = collection(db, "salles_amphis");
@@ -267,9 +265,9 @@ const ORDRE_NIVEAUX = ["L1", "L2", "L3", "MP", "MR"];
 
 function lireChamp(objet, noms) {
     for (const nom of noms) {
-const valeur = objet?.[nom];
-if (valeur !== undefined && valeur !== null && String(valeur).trim() !== "") {
-return valeur;
+        const valeur = objet?.[nom];
+        if (valeur !== undefined && valeur !== null && String(valeur).trim() !== "") {
+       return valeur;
 }
 }
 return null;
@@ -352,15 +350,33 @@ return zone;
 }
 let dernieresStatistiques = null;
 function construireTableauStatistiquesHTML(stats) {
-const lignesHTML = stats.lignes.map(ligne => `
-${echapperHTML(ligne.niveau)}
-${echapperHTML(ligne.filiere)}${ligne.matieres}`).join("");
-return `
-${lignesHTML}
-
-Niveau	Filière	Effectif des matières
-
-`;
+const lignesHTML = stats.lignes.map(ligne =>
+"" +
+"" + echapperHTML(ligne.niveau) + "" +
+"" + echapperHTML(ligne.filiere) + "" +
+"" + ligne.matieres + "" +
+""
+).join("");
+return (
+"" +
+"" +
+"" +
+"" +
+"Niveau" +
+"Filière" +
+"Effectif des matières" +
+"" +
+"" +
+"" +
+lignesHTML +
+"" +
+"Total" +
+"" + stats.total + "" +
+"" +
+"" +
+"" +
+""
+);
 }
 function afficherStatistiquesRecap(matieres) {
 const zone = obtenirZoneStatistiquesRecap();
@@ -379,14 +395,15 @@ return;
 }
 const stats = calculerStatistiquesMatieres(matieres, { annee, semestre, regime, session });
 if (stats.lignes.length === 0) {
-zone.innerHTML = `
-📊 Matières de la session
-Aucune matière trouvée dans la collection « matieres » pour ces critères.
-`;
+zone.innerHTML =
+"📊 Matières de la session" +
+"Aucune matière trouvée dans la collection « matieres » pour ces critères.";
 return;
 }
 dernieresStatistiques = stats;
-zone.innerHTML = <h4 style="color:#163A5F;margin:18px 0 10px;">📊 Matières de la session</h4> ${construireTableauStatistiquesHTML(stats)};
+zone.innerHTML =
+"📊 Matières de la session" +
+construireTableauStatistiquesHTML(stats);
 }
 // =====================================================
 // BILAN D'UTILISATION PAR LOCAL (PALMARÈS & ÉQUILIBRAGE)
@@ -399,7 +416,8 @@ const semestre = selectSemestreRecap.value;
 const regime = selectRegimeRecap.value;
 const session = selectSessionRecap.value;
 if (!annee || !semestre || !regime || !session) {
-conteneur.innerHTML = "Veuillez sélectionner l'année, le semestre, le régime et la session.";
+conteneur.innerHTML =
+"Veuillez sélectionner l'année, le semestre, le régime et la session.";
 actualiserBoutonsRecap(false);
 return;
 }
@@ -504,40 +522,84 @@ const nbSousUtilises = bilanLocaux.filter(l => l.etatCode === "sous" || l.etatCo
 const lignesHTML = bilanLocaux.map(local => {
 const typeLibelle = local.categorie === "amphi" ? "Amphi" : "Salle";
 const couleurBarre = local.taux >= 75 ? "#eab308" : (local.taux < 30 ? "#22c55e" : "#3b82f6");
-return `
-${echapperHTML(local.code)}
-${typeLibelle}${local.capacite ? local.capacite + " places" : "—"}\({local.nbOccupes} / \){totalCreneaux}${local.nbLibres}${local.taux} %${local.etatLibelle}`;
+return (
+"" +
+"" + echapperHTML(local.code) + "" +
+"" + typeLibelle + "" +
+"" + (local.capacite ? local.capacite + " places" : "—") + "" +
+"" + local.nbOccupes + " / " + totalCreneaux + "" +
+"" + local.nbLibres + "" +
+"" +
+local.taux + " %" +
+"" +
+"" +
+"" +
+"" +
+"" + local.etatLibelle + "" +
+""
+);
 }).join("");
-conteneur.innerHTML = `
-🏢 Bilan d'utilisation par local — ${echapperHTML(session)} (${echapperHTML(annee)})
-Taux d'occupation global
-${tauxGlobalParc} %
-${totalOccupations} / ${totalPossibles} créneaux-locaux
-
-
-Parc analysé
-${bilanLocaux.length} locaux
-Capacité totale : ${totalCapacite} places
-
-
-Forte sollicitation (≥ 75 %)
-${nbForteSollicitation} local/aux
-À surveiller pour l'usure
-
-
-Sous-utilisés (< 30 %)
-${nbSousUtilises} local/aux
-Marge disponible
-
-Type de local :
-État d'utilisation :
-${bilanLocaux.length} local/aux affiché(s)
-
-${lignesHTML}
-
-Local	Type	Capacité	Créneaux occupés	Créneaux libres	Taux d'occupation	État
-
-`;
+conteneur.innerHTML =
+"🏢 Bilan d'utilisation par local — " + echapperHTML(session) + " (" + echapperHTML(annee) + ")" +
+"" +
+"" +
+"Taux d'occupation global" +
+"" + tauxGlobalParc + " %" +
+"" + totalOccupations + " / " + totalPossibles + " créneaux-locaux" +
+"" +
+"" +
+"Parc analysé" +
+"" + bilanLocaux.length + " locaux" +
+"Capacité totale : " + totalCapacite + " places" +
+"" +
+"" +
+"Forte sollicitation (≥ 75 %)" +
+"" + nbForteSollicitation + " local/aux" +
+"À surveiller pour l'usure" +
+"" +
+"" +
+"Sous-utilisés (< 30 %)" +
+"" + nbSousUtilises + " local/aux" +
+"Marge disponible" +
+"" +
+"" +
+"" +
+"Type de local : " +
+"" +
+"Tous (" + bilanLocaux.length + ")" +
+"Amphis (" + bilanLocaux.filter(l => l.categorie === "amphi").length + ")" +
+"Salles (" + bilanLocaux.filter(l => l.categorie === "salle").length + ")" +
+"" +
+"" +
+"État d'utilisation : " +
+"" +
+"Tous les états" +
+"Forte sollicitation (≥ 75 %)" +
+"Utilisation équilibrée (30–74 %)" +
+"Sous-utilisé (< 30 %)" +
+"Non sollicité (0 %)" +
+"" +
+"" +
+"" +
+bilanLocaux.length + " local/aux affiché(s)" +
+"" +
+"" +
+"" +
+"" +
+"" +
+"" +
+"Local" +
+"Type" +
+"Capacité" +
+"Créneaux occupés" +
+"Créneaux libres" +
+"Taux d'occupation" +
+"État" +
+"" +
+"" +
+"" + lignesHTML + "" +
+"" +
+"";
 const selType = document.getElementById("filtreTypeBilanLocaux");
 const selEtat = document.getElementById("filtreEtatBilanLocaux");
 const compteur = document.getElementById("compteurBilanLocaux");
@@ -556,7 +618,7 @@ tr.style.display = "none";
 }
 });
 if (compteur) {
-compteur.textContent = ${visibles} local/aux affiché(s) sur ${bilanLocaux.length};
+compteur.textContent = visibles + " local/aux affiché(s) sur " + bilanLocaux.length;
 }
 }
 selType?.addEventListener("change", filtrerBilan);
@@ -640,7 +702,6 @@ feuille.autoFilter = {
 from: { row: 1, column: 1 },
 to: { row: 1, column: feuille.columnCount }
 };
-// Deuxième feuille : Matières par niveau et filière
 if (dernieresStatistiques && dernieresStatistiques.lignes.length > 0) {
 const feuilleStats = classeur.addWorksheet("Matières");
 const bordure = { style: "thin", color: { rgb: "FFCBD5E1" } };
@@ -670,7 +731,8 @@ colonne.width = 24;
 });
 }
 const nomFichier =
-Bilan_Locaux_${selectAnneeRecap.value}_${selectSemestreRecap.value}_${selectRegimeRecap.value}_${selectSessionRecap.value}.xlsx;
+"Bilan_Locaux_" + selectAnneeRecap.value + "" + selectSemestreRecap.value + "" +
+selectRegimeRecap.value + "_" + selectSessionRecap.value + ".xlsx";
 const contenu = await classeur.xlsx.writeBuffer();
 const fichier = new Blob([contenu], {
 type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -714,7 +776,22 @@ function appliquerStyleRecap() {
 if (document.getElementById("styleRecapAgrandi")) return;
 const style = document.createElement("style");
 style.id = "styleRecapAgrandi";
-style.textContent = .recap-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 16px 0 20px; } .recap-kpi-card { border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); border: 1px solid #cbd5e1; background: #ffffff; } .recap-kpi-titre { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 6px; } .recap-kpi-valeur { font-size: 24px; font-weight: 800; line-height: 1.2; } .recap-kpi-detail { font-size: 12.5px; margin-top: 4px; } .recap-barre-filtres { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; padding: 12px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; } .recap-table-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; overflow-x: auto; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); } .recap-table-bilan { width: 100%; border-collapse: collapse; } .recap-table-bilan thead th { background: #163A5F; color: #ffffff; font-weight: 600; padding: 12px 14px; text-align: center; } .recap-table-bilan tbody tr { border-bottom: 1px solid #e2e8f0; } .recap-table-bilan tbody tr:nth-child(even) { background: #f8fafc; } .recap-table-bilan tbody tr:hover { background: #eff6ff; } .recap-table-bilan td { padding: 10px 14px; vertical-align: middle; } @media screen { #anneeRecap, #semestreRecap, #regimeRecap, #sessionRecap { font-size: 1.05rem !important; padding: 9px 12px !important; } #statistiquesRecap h4, #tableauRecapLocaux h4 { font-size: 1.35rem; } .recap-table-bilan { font-size: 1.05rem !important; } } @media print { .recap-barre-filtres, #btnExporterRecapExcel, #btnExporterRecapPDF, #btnImprimerRecap { display: none !important; } .recap-kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 8px !important; } .recap-kpi-card { padding: 8px 10px !important; box-shadow: none !important; } .recap-kpi-valeur { font-size: 16px !important; } .recap-table-card { box-shadow: none !important; } .recap-table-bilan thead th { background: #e2e8f0 !important; color: #0f172a !important; padding: 6px 8px !important; } .recap-table-bilan td { padding: 6px 8px !important; } .recap-barre-progression { display: none !important; } };
+style.textContent =
+".recap-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 16px 0 20px; }" +
+".recap-kpi-card { border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); border: 1px solid #cbd5e1; background: #ffffff; }" +
+".recap-kpi-titre { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 6px; }" +
+".recap-kpi-valeur { font-size: 24px; font-weight: 800; line-height: 1.2; }" +
+".recap-kpi-detail { font-size: 12.5px; margin-top: 4px; }" +
+".recap-barre-filtres { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px; padding: 12px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; }" +
+".recap-table-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; overflow-x: auto; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); }" +
+".recap-table-bilan { width: 100%; border-collapse: collapse; }" +
+".recap-table-bilan thead th { background: #163A5F; color: #ffffff; font-weight: 600; padding: 12px 14px; text-align: center; }" +
+".recap-table-bilan tbody tr { border-bottom: 1px solid #e2e8f0; }" +
+".recap-table-bilan tbody tr:nth-child(even) { background: #f8fafc; }" +
+".recap-table-bilan tbody tr:hover { background: #eff6ff; }" +
+".recap-table-bilan td { padding: 10px 14px; vertical-align: middle; }" +
+"@media screen { #anneeRecap, #semestreRecap, #regimeRecap, #sessionRecap { font-size: 1.05rem !important; padding: 9px 12px !important; } #statistiquesRecap h4, #tableauRecapLocaux h4 { font-size: 1.35rem; } .recap-table-bilan { font-size: 1.05rem !important; } }" +
+"@media print { .recap-barre-filtres, #btnExporterRecapExcel, #btnExporterRecapPDF, #btnImprimerRecap { display: none !important; } .recap-kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 8px !important; } .recap-kpi-card { padding: 8px 10px !important; box-shadow: none !important; } .recap-kpi-valeur { font-size: 16px !important; } .recap-table-card { box-shadow: none !important; } .recap-table-bilan thead th { background: #e2e8f0 !important; color: #0f172a !important; padding: 6px 8px !important; } .recap-table-bilan td { padding: 6px 8px !important; } .recap-barre-progression { display: none !important; } }";
 document.head.appendChild(style);
 }
 // =====================================================
