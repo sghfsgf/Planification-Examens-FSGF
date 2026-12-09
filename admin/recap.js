@@ -13,7 +13,7 @@ import {
     getFirestore,
     collection,
     getDocs
-} from "https://gstatic.com" + "/firebasejs/12.7.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
 
 const db = getFirestore(app);
 
