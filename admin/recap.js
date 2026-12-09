@@ -453,7 +453,7 @@ for (const cellule of filiere.cellules ?? []) {
 if (cellule.estOccupee !== true) continue;
 occupations.push({
 date: cellule.dateAffichage ?? "",
-creneau: {cellule.heureDebutAffichage ?? ""}–${cellule.heureFinAffichage ?? ""},
+creneau: (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || ""),
 locaux
 });
 }
