@@ -41,14 +41,26 @@ function obtenirDateSIAD(valeur) {
         return valeur.toDate();
     }
 
+    if (typeof valeur === "object" && Number.isInteger(valeur.seconds)) {
+        return new Date(valeur.seconds * 1000);
+    }
+
     if (valeur instanceof Date) {
         return isNaN(valeur.getTime()) ? null : valeur;
+    }
+
+    if (typeof valeur === "string") {
+        const m = valeur.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (m) {
+            return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        }
     }
 
     const date = new Date(valeur);
 
     return isNaN(date.getTime()) ? null : date;
 }
+
 
 function cleDateSIAD(valeur) {
     const date = obtenirDateSIAD(valeur);
