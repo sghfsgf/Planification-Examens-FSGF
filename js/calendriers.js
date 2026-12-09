@@ -297,25 +297,29 @@ function initialiserCalendriersPublics() {
             return;
         }
 
+          function cleDateISO(valeur, fallbackAffichage) {
+            const d = normaliserDatePublic(valeur || fallbackAffichage);
+            if (!d) return String(fallbackAffichage || "");
+            return (
+                d.getFullYear() + "-" +
+                String(d.getMonth() + 1).padStart(2, "0") + "-" +
+                String(d.getDate()).padStart(2, "0")
+            );
+        }
+
         const colonnesMap = new Map();
 
         planning.filieres.forEach(function (filiere) {
             const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
             cellules.forEach(function (cellule) {
                 const creneauOrdre = Number(cellule.creneauOrdre);
-                let dateCle = "";
-
-                if (cellule.date && typeof cellule.date.toDate === "function") {
-                    dateCle = cellule.date.toDate().toISOString().substring(0, 10);
-                } else if (cellule.dateAffichage) {
-                    dateCle = cellule.dateAffichage;
-                }
-
+                const dateCle = cleDateISO(cellule.date, cellule.dateAffichage);
                 const cle = dateCle + "_" + creneauOrdre;
 
                 if (!colonnesMap.has(cle)) {
                     colonnesMap.set(cle, {
                         cle: cle,
+                        dateCle: dateCle,
                         date: cellule.date,
                         dateAffichage: cellule.dateAffichage || dateCle,
                         creneauOrdre: creneauOrdre,
@@ -329,110 +333,132 @@ function initialiserCalendriersPublics() {
         const colonnes = Array.from(colonnesMap.values());
 
         colonnes.sort(function (a, b) {
-const dateA = a.date
-? (typeof a.date.toDate === "function" ? a.date.toDate() : new Date(a.date))
-: null;
-const dateB = b.date
-? (typeof b.date.toDate === "function" ? b.date.toDate() : new Date(b.date))
-: null;
-if (dateA && dateB) {
-const differenceDate = dateA.getTime() - dateB.getTime();
-if (differenceDate !== 0) return differenceDate;
+            const dateA = normaliserDatePublic(a.date || a.dateAffichage);
+            const dateB = normaliserDatePublic(b.date || b.dateAffichage);
+            if (dateA && dateB) {
+                const differenceDate = dateA.getTime() - dateB.getTime();
+                if (differenceDate !== 0) return differenceDate;
+            }
+            return a.creneauOrdre - b.creneauOrdre;
+        });
+
+        const ligneDates = document.createElement("tr");
+        const thFiliere = document.createElement("th");
+        thFiliere.textContent = "FILIÈRE";
+        thFiliere.rowSpan = 2;
+        ligneDates.appendChild(thFiliere);
+
+        const thAmphis = document.createElement("th");
+        thAmphis.textContent = "AMPHIS";
+        thAmphis.rowSpan = 2;
+        ligneDates.appendChild(thAmphis);
+
+        let indexColonne = 0;
+        while (indexColonne < colonnes.length) {
+            const colonne = colonnes[indexColonne];
+            const dateCle = colonne.dateCle;
+            let nombreCreneaux = 1;
+            let j = indexColonne + 1;
+            while (j < colonnes.length && colonnes[j].dateCle === dateCle) {
+                nombreCreneaux++;
+                j++;
+            }
+            const thDate = document.createElement("th");
+            thDate.textContent = formaterDateDepuisObjet(colonne.date || colonne.dateAffichage || dateCle);
+            thDate.colSpan = nombreCreneaux;
+            ligneDates.appendChild(thDate);
+            indexColonne = j;
+        }
+        thead.appendChild(ligneDates);
+
+        const ligneCreneaux = document.createElement("tr");
+        colonnes.forEach(function (colonne) {
+            const th = document.createElement("th");
+            const heureDebut = colonne.heureDebutAffichage;
+            const heureFin = colonne.heureFinAffichage;
+            th.textContent = (heureDebut || heureFin)
+                ? heureDebut + "–" + heureFin
+                : "Créneau " + colonne.creneauOrdre;
+            ligneCreneaux.appendChild(th);
+        });
+        thead.appendChild(ligneCreneaux);
+
+        planning.filieres.forEach(function (filiere) {
+            const ligne = document.createElement("tr");
+            const celluleFiliere = document.createElement("td");
+            celluleFiliere.textContent = filiere.filiereCode || "";
+            ligne.appendChild(celluleFiliere);
+
+            const celluleAmphis = document.createElement("td");
+            celluleAmphis.textContent = Array.isArray(filiere.amphis)
+                ? filiere.amphis.join(", ")
+                : (filiere.amphis || "");
+            ligne.appendChild(celluleAmphis);
+
+            const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
+            colonnes.forEach(function (colonne) {
+                const celluleHTML = document.createElement("td");
+                const celluleFirestore = cellules.find(function (cellule) {
+                    return (
+                        Number(cellule.creneauOrdre) === colonne.creneauOrdre &&
+                        cleDateISO(cellule.date, cellule.dateAffichage) === colonne.dateCle
+                    );
+                });
+
+                if (celluleFirestore && celluleFirestore.matiereLibelle) {
+                    celluleHTML.textContent = celluleFirestore.matiereLibelle;
+                    celluleHTML.className = "cellule-examen";
+                } else {
+                    celluleHTML.textContent = "";
+                }
+                ligne.appendChild(celluleHTML);
+            });
+            tbody.appendChild(ligne);
+        });
+
+        console.log("✅ Calendrier publié affiché depuis Firestore.");
+    }
+
+function normaliserDatePublic(valeur) {
+    if (!valeur) return null;
+    if (valeur instanceof Date) return isNaN(valeur.getTime()) ? null : valeur;
+    if (typeof valeur === "object" && typeof valeur.toDate === "function") {
+        const d = valeur.toDate();
+        return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof valeur === "object" && Number.isInteger(valeur.seconds)) {
+        const d = new Date(valeur.seconds * 1000);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof valeur === "string") {
+        const str = valeur.trim();
+        const matchFR = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (matchFR) {
+            return new Date(Number(matchFR[3]), Number(matchFR[2]) - 1, Number(matchFR[1]));
+        }
+        const matchISO = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (matchISO) {
+            return new Date(Number(matchISO[1]), Number(matchISO[2]) - 1, Number(matchISO[3]));
+        }
+        const d = new Date(str);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    return null;
 }
-return a.creneauOrdre - b.creneauOrdre;
-});
-const ligneDates = document.createElement("tr");
-const thFiliere = document.createElement("th");
-thFiliere.textContent = "FILIÈRE";
-thFiliere.rowSpan = 2;
-ligneDates.appendChild(thFiliere);
-const thAmphis = document.createElement("th");
-thAmphis.textContent = "AMPHIS";
-thAmphis.rowSpan = 2;
-ligneDates.appendChild(thAmphis);
-let indexColonne = 0;
-while (indexColonne < colonnes.length) {
-const colonne = colonnes[indexColonne];
-const dateCle = colonne.date && typeof colonne.date.toDate === "function"
-? colonne.date.toDate().toISOString().substring(0, 10)
-: colonne.dateAffichage;
-let nombreCreneaux = 1;
-let j = indexColonne + 1;
-while (j < colonnes.length) {
-const autre = colonnes[j];
-const autreDateCle = autre.date && typeof autre.date.toDate === "function"
-? autre.date.toDate().toISOString().substring(0, 10)
-: autre.dateAffichage;
-if (autreDateCle !== dateCle) break;
-nombreCreneaux++;
-j++;
+
+function formaterDateDepuisObjet(valeur) {
+    const date = normaliserDatePublic(valeur);
+    if (!date) return String(valeur || "");
+
+    const texte = date.toLocaleDateString("fr-FR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+    });
+    return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
-const thDate = document.createElement("th");
-if (colonne.date && typeof colonne.date.toDate === "function") {
-thDate.textContent = formaterDateDepuisObjet(colonne.date.toDate());
-} else {
-thDate.textContent = colonne.dateAffichage || dateCle;
-}
-thDate.colSpan = nombreCreneaux;
-ligneDates.appendChild(thDate);
-indexColonne = j;
-}
-thead.appendChild(ligneDates);
-const ligneCreneaux = document.createElement("tr");
-colonnes.forEach(function (colonne) {
-const th = document.createElement("th");
-const heureDebut = colonne.heureDebutAffichage;
-const heureFin = colonne.heureFinAffichage;
-th.textContent = (heureDebut || heureFin)
-? heureDebut + "–" + heureFin
-: "Créneau " + colonne.creneauOrdre;
-ligneCreneaux.appendChild(th);
-});
-thead.appendChild(ligneCreneaux);
-planning.filieres.forEach(function (filiere) {
-const ligne = document.createElement("tr");
-const celluleFiliere = document.createElement("td");
-celluleFiliere.textContent = filiere.filiereCode || "";
-ligne.appendChild(celluleFiliere);
-const celluleAmphis = document.createElement("td");
-celluleAmphis.textContent = Array.isArray(filiere.amphis)
-? filiere.amphis.join(", ")
-: (filiere.amphis || "");
-ligne.appendChild(celluleAmphis);
-const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
-colonnes.forEach(function (colonne) {
-const celluleHTML = document.createElement("td");
-const celluleFirestore = cellules.find(function (cellule) {
-const dateCellule = cellule.date
-? (typeof cellule.date.toDate === "function"
-? cellule.date.toDate().toISOString().substring(0, 10)
-: new Date(cellule.date).toISOString().substring(0, 10))
-: null;
-const dateColonne = colonne.date
-? (typeof colonne.date.toDate === "function"
-? colonne.date.toDate().toISOString().substring(0, 10)
-: new Date(colonne.date).toISOString().substring(0, 10))
-: null;
-return (
-Number(cellule.creneauOrdre) === colonne.creneauOrdre &&
-(
-dateCellule === dateColonne ||
-(!dateCellule && cellule.dateAffichage === colonne.dateAffichage)
-)
-);
-});
-if (celluleFirestore && celluleFirestore.matiereLibelle) {
-celluleHTML.textContent = celluleFirestore.matiereLibelle;
-celluleHTML.className = "cellule-examen";
-} else {
-celluleHTML.textContent = "";
-}
-ligne.appendChild(celluleHTML);
-});
-tbody.appendChild(ligne);
-});
-console.log("✅ Calendrier publié affiché depuis Firestore.");
-}
+    
 function formaterDateDepuisObjet(date) {
 const texte = date.toLocaleDateString("fr-FR", {
 weekday: "long",
