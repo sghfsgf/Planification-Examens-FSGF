@@ -1845,8 +1845,10 @@ document.addEventListener("click", function (evenement) {
             const resSauvegarde = await api.enregistrerCalendrier(clonerPlanning(planning));
 
             // 6. Synchroniser avec Firestore (calendriers + collection matieres)
-            const { getFirestore, doc, updateDoc, collection, query, where, getDocs, deleteDoc } = await import(
-                "https://gstatic.com"
+     const { getFirestore, doc, updateDoc, collection, query, where, getDocs, deleteDoc } = await import(
+                "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js"
+            );
+
             );
             const { app } = await import("../firebase-config.js");
             const db = getFirestore(app);
