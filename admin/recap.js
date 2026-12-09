@@ -48,15 +48,20 @@ function normaliser(valeur) {
         .replace(/\s+/g, " ");
 }
 
-// Date Firestore (Timestamp, Date ou texte ISO) -> secondes, pour le tri
+// Date Firestore (Timestamp, Date, ISO ou JJ/MM/AAAA) -> secondes, pour le tri
 function horodatageDate(valeur) {
     if (!valeur) return 0;
     if (typeof valeur.seconds === "number") return valeur.seconds;
     if (typeof valeur.toDate === "function") return valeur.toDate().getTime() / 1000;
     if (valeur instanceof Date) return valeur.getTime() / 1000;
+    if (typeof valeur === "string") {
+        const m = valeur.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() / 1000;
+    }
     const t = Date.parse(valeur);
     return Number.isFinite(t) ? t / 1000 : 0;
 }
+
 
 // =====================================================
 // ÉTAPE 1 — LECTURE DES CALENDRIERS EXISTANTS DANS FIRESTORE
