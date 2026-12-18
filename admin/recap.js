@@ -21,6 +21,17 @@ const calendriersRef = collection(db, "calendriers");
 const matieresRef = collection(db, "matieres");
 const sallesRef = collection(db, "salles_amphis");
 const sessionsRef = collection(db, "sessions");
+const effectifsRef = collection(db, "effectifs");
+
+async function chargerEffectifsRecap() {
+    try {
+        const resultat = await getDocs(effectifsRef);
+        return resultat.docs.map(d => d.data());
+    } catch (erreur) {
+        console.error("❌ Erreur chargement effectifs :", erreur);
+        return [];
+    }
+}
 
 // =====================================================
 // OUTILS COMMUNS
@@ -791,7 +802,7 @@ function trierLocauxParBloc(listeLocaux, mapInfosSalles) {
     });
 }
 
-function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
+function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles, listeEffectifs = []) {
     const conteneurPrincipal = document.getElementById("tableauRecapLocaux");
     if (!conteneurPrincipal) return;
 
@@ -817,6 +828,15 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
         mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
     });
 
+    // Index des effectifs depuis la collection "effectifs"
+    const mapEffectifs = new Map();
+    (Array.isArray(listeEffectifs) ? listeEffectifs : []).forEach(e => {
+        if (String(e.anneeUniversitaire ?? "").trim() === annee) {
+            const cle = normaliser(e.niveauCode) + "|" + normaliser(e.filiereCode);
+            mapEffectifs.set(cle, Number(e.effectif) || 0);
+        }
+    });
+
     const calendriersFiltres = calendriers.filter(c =>
         c.anneeUniversitaire === annee &&
         c.semestreCode === semestre &&
@@ -839,13 +859,20 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
             const locauxUniques = [...new Set(amphisBruts.map(l => String(l).trim()).filter(Boolean))];
             const locauxTries = trierLocauxParBloc(locauxUniques, mapInfosSalles);
 
-            // Détail des effectifs par local si disponible dans repartitionLocaux
             const rep = Array.isArray(filiere.repartitionLocaux) ? filiere.repartitionLocaux : [];
             const repMap = new Map(rep.map(r => [String(r.codeLocal ?? "").trim().replace(/\s+/g, ""), r.effectif]));
+
+            // Récupérer l'effectif (priorité collection "effectifs", secours somme de repartitionLocaux)
+            const cleEff = normaliser(niveau) + "|" + normaliser(filiereCode);
+            let effectifFiliere = mapEffectifs.get(cleEff);
+            if (effectifFiliere === undefined && rep.length > 0) {
+                effectifFiliere = rep.reduce((somme, r) => somme + (Number(r.effectif) || 0), 0);
+            }
 
             lignesFilieres.push({
                 niveau,
                 filiereCode,
+                effectif: effectifFiliere ?? "—",
                 locaux: locauxTries,
                 repMap
             });
@@ -859,7 +886,6 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
         return idx === -1 ? ORDRE_NIVEAUX.length : idx;
     };
 
-    // Tri : L1 -> L2 -> L3 -> MP -> MR, puis ordre alphabétique/numérique des filières
     lignesFilieres.sort((a, b) =>
         rangNiveau(a.niveau) - rangNiveau(b.niveau) ||
         a.niveau.localeCompare(b.niveau, "fr") ||
@@ -881,8 +907,9 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
     const thead = document.createElement("thead");
     thead.innerHTML = `
         <tr>
-            <th style="background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:center; width:110px;">Niveau</th>
-            <th style="background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:left; width:220px;">Filière</th>
+            <th style="background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:center; width:100px;">Niveau</th>
+            <th style="background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:left; width:210px;">Filière</th>
+            <th style="background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:center; width:110px;">Effectif</th>
             <th style="background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:left;">Locaux affectés (Amphis → Bloc I → Bloc J → Bloc K)</th>
         </tr>
     `;
@@ -901,6 +928,10 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
         const tdFil = document.createElement("td");
         tdFil.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left; font-weight:700;";
         tdFil.textContent = item.filiereCode;
+
+        const tdEff = document.createElement("td");
+        tdEff.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:center; font-weight:700; color:#0f172a;";
+        tdEff.textContent = String(item.effectif);
 
         const tdLoc = document.createElement("td");
         tdLoc.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left;";
@@ -924,6 +955,7 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
 
         tr.appendChild(tdNiv);
         tr.appendChild(tdFil);
+        tr.appendChild(tdEff);
         tr.appendChild(tdLoc);
         tbody.appendChild(tr);
     });
@@ -932,6 +964,7 @@ function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles) {
     wrapper.appendChild(table);
     zoneFiliere.appendChild(wrapper);
 }
+
 
 
 // =====================================================
