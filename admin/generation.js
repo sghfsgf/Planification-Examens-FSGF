@@ -1658,12 +1658,24 @@ function placerMatieresCommunes(planning) {
 
             const charges = calculerChargeDesCreneaux(planning);
 
+                       const maxCreneauJour = Math.max(...creneauxDuPremierJour.map(c => Number(c.creneauOrdre)));
+
             creneauxDuPremierJour.sort(function (a, b) {
+                const ordA = Number(a.creneauOrdre);
+                const ordB = Number(b.creneauOrdre);
+
+                // Privilégier les extrémités (C1 et le dernier créneau, ex: C4)
+                // pour conserver la capacité maximale de 2 examens/jour
+                const extA = (ordA === 1 || ordA === maxCreneauJour) ? 0 : 1;
+                const extB = (ordB === 1 || ordB === maxCreneauJour) ? 0 : 1;
+                if (extA !== extB) return extA - extB;
+
                 const chargeA = charges[obtenirCleCreneau(a)] || 0;
                 const chargeB = charges[obtenirCleCreneau(b)] || 0;
                 if (chargeA !== chargeB) return chargeA - chargeB;
-                return Number(a.creneauOrdre) - Number(b.creneauOrdre);
+                return ordA - ordB;
             });
+
 
             positionChoisie = creneauxDuPremierJour[0];
         }
