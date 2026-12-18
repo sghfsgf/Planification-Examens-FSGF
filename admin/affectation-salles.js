@@ -2470,15 +2470,19 @@ document.addEventListener("click", async function (evenement) {
                         "<div style='margin-top:4px;font-size:11px;font-weight:bold;'>" +
                         totalEtudiants + "/" + capacite + " pl. (" + taux + "%)</div>";
 if (totalEtudiants > capacite) {
-td.style.setProperty("background-color", "#fecaca", "important");
-td.style.setProperty("color", "#7f1d1d", "important");
-td.style.setProperty("border", "2px solid #dc2626", "important");
+    td.style.setProperty("background-color", "#fecaca", "important");
+    td.style.setProperty("color", "#7f1d1d", "important");
+    td.style.setProperty("border", "2px solid #dc2626", "important");
 } else if (taux >= 85) {
-td.style.setProperty("background-color", "#fef08a", "important");
-td.style.setProperty("color", "#854d0e", "important");
+    td.style.setProperty("background-color", "#fef08a", "important");
+    td.style.setProperty("color", "#854d0e", "important");
+} else if (taux < 58) {
+    td.style.setProperty("background-color", "#ede9fe", "important");
+    td.style.setProperty("color", "#5b21b6", "important");
+    td.style.setProperty("border", "1px solid #8b5cf6", "important");
 } else {
-td.style.setProperty("background-color", "#dbeafe", "important");
-td.style.setProperty("color", "#1e40af", "important");
+    td.style.setProperty("background-color", "#dbeafe", "important");
+    td.style.setProperty("color", "#1e40af", "important");
 }
 }
 tr.appendChild(td);
@@ -2500,14 +2504,14 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
         enteteOccupation.style.cssText = "margin-bottom: 12px; padding: 14px; background: #ffffff; border: 1px solid #d5dfea; border-radius: 8px;";
         enteteOccupation.innerHTML =
             '<h3 class="siad-section-titre" style="margin: 0 0 10px 0; color: #163A5F;">🏢 Détail d\'occupation par local — ' + libelleSession + ' (' + annee + ')</h3>' +
-              '<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">' +
+               '<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: #334155; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #ffffff; border: 1px solid #22c55e; border-radius: 3px; display: inline-block;"></span><strong>Libre</strong> : local disponible</span>' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #bfbfbf; border: 1px solid #737373; border-radius: 3px; display: inline-block;"></span><strong>Indisponible</strong> : local fermé / hors service</span>' +
-              '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span><strong>Occupé (&lt; 85 %)</strong> : remplissage normal</span>' +
+              '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #ede9fe; border: 1px solid #8b5cf6; border-radius: 3px; display: inline-block;"></span><strong>Sous-occupation (&lt; 58 %)</strong> : remplissage faible</span>' +
+              '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #dbeafe; border: 1px solid #3b82f6; border-radius: 3px; display: inline-block;"></span><strong>Occupé (58 % – 84 %)</strong> : remplissage normal</span>' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fef08a; border: 1px solid #eab308; border-radius: 3px; display: inline-block;"></span><strong>Forte occupation (≥ 85 %)</strong> : proche de la capacité maximale</span>' +
               '<span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 15px; height: 15px; background: #fecaca; border: 2px solid #dc2626; border-radius: 3px; display: inline-block;"></span><strong>Surcharge (&gt; 100 %)</strong> : capacité dépassée</span>' +
               '</div>' +
-
 
             '<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px;">' +
                 '<label style="font-weight: 600; color: #1e293b;">Type de local : ' +
