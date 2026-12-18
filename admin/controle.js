@@ -427,7 +427,7 @@ function jourCivilCellule(cellule) {
                 }
 
                 const cellule = cellules[0];
-                const date = jourCivilStrict(cellule.date);
+                const date = jourCivilCellule(cellule);
                 const creneau = lireCreneauStrict(cellule.creneauOrdre);
 
                 if (date === null || creneau === null) {
@@ -478,7 +478,7 @@ function jourCivilCellule(cellule) {
 
             (filiere.cellules || []).forEach(function (cellule) {
                 if (cellule.estOccupee === true && cellule.estCommune === true) {
-                    const d = jourCivilStrict(cellule.date) || cellule.dateAffichage;
+                    const d = jourCivilCellule(cellule);
                     if (!communesParDate.has(d)) {
                         communesParDate.set(d, []);
                     }
@@ -540,7 +540,7 @@ function jourCivilCellule(cellule) {
                     return;
                 }
 
-                const date = jourCivilStrict(cellule.date);
+                const date = jourCivilCellule(cellule);
                 const creneau = lireCreneauStrict(cellule.creneauOrdre);
 
                 if (date === null || creneau === null) {
@@ -852,7 +852,7 @@ function jourCivilCellule(cellule) {
             (filiere.cellules || []).forEach(function (cellule) {
                 if (cellule.estOccupee !== true) return;
 
-                const jourISO = jourCivilStrict(cellule.date);
+               const jourISO = jourCivilCellule(cellule);
                 if (!jourISO) return;
 
                 const d = new Date(jourISO + "T00:00:00");
