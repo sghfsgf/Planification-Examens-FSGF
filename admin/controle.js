@@ -167,12 +167,12 @@ function jourCivilCellule(cellule) {
             if (nouvelles[session].some(l => l.creneauOrdre === ordre)) {
                 throw new Error("Créneau dupliqué dans la grille " + session + " : " + ordre);
             }
-
-            nouvelles[session].push({
+               nouvelles[session].push({
                 creneauOrdre: ordre,
-                heureDebut: String(ligne.heureDebut ?? "").trim(),
-                heureFin: String(ligne.heureFin ?? "").trim()
+                heureDebut: String(ligne.heureDebutAffichage ?? ligne.heureDebut ?? "").trim(),
+                heureFin: String(ligne.heureFinAffichage ?? ligne.heureFin ?? "").trim()
             });
+
         };
 
         if (Array.isArray(source)) {
