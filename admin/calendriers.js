@@ -1602,6 +1602,7 @@ async function initialiserCalendriersApresFirestore() {
 
             // Vérifier les données après leur chargement
             const donnees = api.obtenirDonnees();
+            window.controleExamens.definirGrilles(donnees.creneaux)
 
             if (
                 donnees &&
