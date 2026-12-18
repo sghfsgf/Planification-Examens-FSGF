@@ -1602,6 +1602,21 @@ async function initialiserCalendriersApresFirestore() {
 
             // Vérifier les données après leur chargement
             const donnees = api.obtenirDonnees();
+            // Vérifier les données après leur chargement
+const donnees = api.obtenirDonnees();
+
+// ✅ AJOUT : Synchroniser les créneaux réels de Firestore avec controle.js
+if (
+    donnees &&
+    Array.isArray(donnees.creneaux) &&
+    donnees.creneaux.length > 0 &&
+    window.controleExamens &&
+    typeof window.controleExamens.definirGrilles === "function"
+) {
+    window.controleExamens.definirGrilles(donnees.creneaux);
+    console.log("✓ Grilles de contrôle synchronisées avec Firestore :", donnees.creneaux.length, "créneaux.");
+}
+
             window.controleExamens.definirGrilles(donnees.creneaux)
 
             if (
