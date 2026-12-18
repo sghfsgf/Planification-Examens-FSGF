@@ -1338,8 +1338,6 @@ function tenterAffectationAvecDeplacementMatieres(
 
     return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
 
-    
-    return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
 }
 
 
@@ -2060,6 +2058,12 @@ if (btnGenererAffectations) {
                         ...anomaliesGlobales
                     );
                 }
+                if (notesReamenagement.length > 0) {
+                        lignesResume.push(
+                     "Réaménagements de créneaux effectués :",
+                         ...notesReamenagement
+                      );
+                        }
 
                 resume.textContent = lignesResume.join("\n");
             }
