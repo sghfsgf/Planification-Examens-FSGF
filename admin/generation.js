@@ -2444,7 +2444,7 @@ console.log(
             }
         });
 
-        // -------------------------------------------------
+               // -------------------------------------------------
         // VARIABLES DE RECHERCHE
         // -------------------------------------------------
         let noeudsVisites = 0;
@@ -2455,6 +2455,30 @@ console.log(
         let meilleurScore = null;
 
         const affectationCourante = [];
+
+        function capaciteRestanteFiliere() {
+            const parJour = new Map();
+            filiere.cellules.forEach(function (c) {
+                if (!parJour.has(c.dateAffichage)) parJour.set(c.dateAffichage, []);
+                parJour.get(c.dateAffichage).push(c);
+            });
+
+            let maxPossible = 0;
+            parJour.forEach(function (cellulesJour) {
+                const tries = cellulesJour.slice().sort((a, b) => Number(a.creneauOrdre) - Number(b.creneauOrdre));
+                let dernierOccupe = -99;
+                tries.forEach(function (c) {
+                    const ord = Number(c.creneauOrdre);
+                    if (c.estOccupee) {
+                        dernierOccupe = ord;
+                    } else if (!c.estCommune && (ord - dernierOccupe > 1)) {
+                        maxPossible++;
+                        dernierOccupe = ord;
+                    }
+                });
+            });
+            return maxPossible;
+        }
 
         // -------------------------------------------------
         // 6.5. RECHERCHE RÉCURSIVE
@@ -2473,8 +2497,13 @@ console.log(
 
             noeudsVisites++;
 
+            if (capaciteRestanteFiliere() < matieresRestantesRecherche.length) {
+                return;
+            }
+
             // Toutes les matières sont placées :
             // évaluer cette organisation complète.
+
 
             if (matieresRestantesRecherche.length === 0) {
 
