@@ -2231,11 +2231,11 @@ console.log(
     console.log("==========================================");
     console.log("STRATÉGIE 3 : RÉORGANISATION COMPLÈTE");
     console.log("==========================================");
-
-    // Limite de sécurité pour éviter de bloquer le navigateur.
-    const LIMITE_NOEUDS = 50000;
-
     
+// Limite de sécurité pour éviter de bloquer le navigateur.
+    const LIMITE_NOEUDS = 300000;
+    const LIMITE_APRES_SOLUTION = 3000;
+
     // -------------------------------------------------
     // 6.1. IDENTIFIER ET CALCULER TOUS LES CRÉNEAUX
     //      RÉELS DU CALENDRIER EN COURS
@@ -2447,8 +2447,8 @@ console.log(
         // -------------------------------------------------
         // VARIABLES DE RECHERCHE
         // -------------------------------------------------
-
         let noeudsVisites = 0;
+        let noeudsPremiereSolution = 0;
         let rechercheInterrompue = false;
 
         let meilleureAffectation = null;
@@ -2467,6 +2467,10 @@ console.log(
                 return;
             }
 
+            if (meilleureAffectation && (noeudsVisites - noeudsPremiereSolution) >= LIMITE_APRES_SOLUTION) {
+                return;
+            }
+
             noeudsVisites++;
 
             // Toutes les matières sont placées :
@@ -2477,6 +2481,10 @@ console.log(
                 const score = evaluerEquilibrageGlobal();
 
                 if (meilleureOrganisation(score, meilleurScore)) {
+
+                    if (!meilleureAffectation) {
+                        noeudsPremiereSolution = noeudsVisites;
+                    }
 
                     meilleurScore = score;
 
