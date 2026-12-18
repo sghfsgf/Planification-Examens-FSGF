@@ -298,7 +298,7 @@ function initialiserCalendriersPublics() {
         }
 
           function cleDateISO(valeur, fallbackAffichage) {
-            const d = normaliserDatePublic(valeur || fallbackAffichage);
+            const d = normaliserDatePublic(fallbackAffichage || valeur);
             if (!d) return String(fallbackAffichage || "");
             return (
                 d.getFullYear() + "-" +
@@ -333,8 +333,8 @@ function initialiserCalendriersPublics() {
         const colonnes = Array.from(colonnesMap.values());
 
         colonnes.sort(function (a, b) {
-            const dateA = normaliserDatePublic(a.date || a.dateAffichage);
-            const dateB = normaliserDatePublic(b.date || b.dateAffichage);
+            const dateA = normaliserDatePublic(a.dateAffichage || a.date);
+            const dateB = normaliserDatePublic(b.dateAffichage || b.date);
             if (dateA && dateB) {
                 const differenceDate = dateA.getTime() - dateB.getTime();
                 if (differenceDate !== 0) return differenceDate;
@@ -364,7 +364,7 @@ function initialiserCalendriersPublics() {
                 j++;
             }
             const thDate = document.createElement("th");
-            thDate.textContent = formaterDateDepuisObjet(colonne.date || colonne.dateAffichage || dateCle);
+            thDate.textContent = formaterDateDepuisObjet(colonne.dateAffichage || colonne.date || dateCle);
             thDate.colSpan = nombreCreneaux;
             ligneDates.appendChild(thDate);
             indexColonne = j;
