@@ -554,18 +554,14 @@ function rechercherMeilleureCombinaisonLocaux(
         });
     }
 
-    const SEUIL_OCCUPATION = 0.66;
-    const PART_MIN = 10;
-    const partMinEffective = Math.min(PART_MIN, eff);
-    // Plafond dynamique réaliste : 1 local jusqu'à 24 étudiants, 2 jusqu'à 48, 3 jusqu'à 72, max 4
-      // 3 locaux maximum pour les filières standard, jusqu'à 5 locaux pour les mégapromotions (>= 130 étudiants)
+     const PART_MIN = 10;
+    const partMinEffective = options.autoriserSousSeuil ? 1 : Math.min(PART_MIN, eff);
     const plafondLocaux = eff >= 100 ? 5 : 3;
     const maxLocauxAutorises = Math.min(plafondLocaux, Math.max(1, Math.ceil(eff / 24)));
 
     const MAX_VISITES = 5000;
     const MAX_CANDIDATS_BRANCHE = 6;
 
-    // Locaux libres pour TOUS les examens de la filière, triés par capacité restante décroissante
     const locaux = sallesAmphis
         .filter(s => s.disponible === "Oui")
         .map(s => {
@@ -573,31 +569,65 @@ function rechercherMeilleureCombinaisonLocaux(
             const cap = capaciteRestanteLocal(filiere, s.code, sallesAmphis, toutes);
             return { code: s.code, nominale, cap, utilise: nominale - cap };
         })
-        .filter(l => l.cap >= partMinEffective) // Ignore d'emblée les miettes de 1 à 9 places
+        .filter(l => l.cap >= partMinEffective)
         .sort((a, b) => b.cap - a.cap || a.code.localeCompare(b.code));
+
+    function evaluerQualiteLocal(local, totalDansCeLocal) {
+        const taux = totalDansCeLocal / local.nominale;
+        const estAmphi = local.nominale > 24;
+        const seuilMin = estAmphi ? 0.58 : 0.42; // 58% en amphi, 42% (10/24) en salle
+
+        if (taux > 1.0) return 0;      // Surcharge interdite
+        if (taux >= 0.85) return 3;    // Optimal (>= 85%)
+        if (taux >= seuilMin) return 2; // Acceptable (42%-85% salle, 58%-85% amphi) — laissé en dernier
+        return 1;                      // Sous-seuil (< 42% salle ou < 58% amphi — dernier recours)
+    }
 
     function construire(groupe) {
         const repartition = repartirProportionnellement(eff, groupe);
         if (!repartition) return null;
-
-        // REJET STRICT : aucun local ne doit recevoir moins de partMinEffective étudiants
-        const partMin = Math.min(...repartition.map(r => r.effectif));
-        if (partMin < partMinEffective) return null;
-
-        // REJET STRICT : ne jamais dépasser maxLocauxAutorises
         if (repartition.length > maxLocauxAutorises) return null;
+
+        let palierMinGroupe = 3;
+
+        for (let i = 0; i < groupe.length; i++) {
+            const local = groupe[i];
+            const ajout = repartition[i].effectif;
+            const totalDansCeLocal = local.utilise + ajout;
+            const palier = evaluerQualiteLocal(local, totalDansCeLocal);
+
+            if (palier === 0) return null;
+
+            // Tant que le dernier recours n'est pas activé : rejeter < 42% en salle et < 58% en amphi
+            if (!options.autoriserSousSeuil && palier < 2) {
+                return null;
+            }
+
+            // En dernier recours : autoriser < 42% uniquement en salle (jamais d'amphi < 58%)
+            if (options.autoriserSousSeuil && local.nominale > 24 && palier < 2) {
+                return null;
+            }
+
+            if (palier < palierMinGroupe) {
+                palierMinGroupe = palier;
+            }
+        }
 
         const nominale = groupe.reduce((s, l) => s + l.nominale, 0);
         const occupe = groupe.reduce((s, l, i) => s + l.utilise + repartition[i].effectif, 0);
+        const partMin = Math.min(...repartition.map(r => r.effectif));
+
         return {
             locaux: groupe.map(l => l.code),
             capaciteTotale: nominale,
             capaciteRestanteTotale: groupe.reduce((s, l) => s + l.cap, 0),
             tauxOccupation: occupe / nominale,
+            palierQualite: palierMinGroupe,
             partMin: partMin,
             repartitionLocaux: repartition
         };
     }
+
 
     let combinaisons = [];
 
@@ -676,28 +706,20 @@ function rechercherMeilleureCombinaisonLocaux(
                 (pireCreneau ? " — créneau le plus saturé : " + pireCreneau + ") avec " + maxLocauxOccupes + " locaux occupés." : ".")
         };
     }
-
     combinaisons.sort(function (a, b) {
-        // 1) PRIORITÉ ABSOLUE : Rejoindre un local déjà entamé par le même niveau (cohabitation)
-        //    évite d'ouvrir une nouvelle salle vide pour un petit groupe !
+        // 1) Priorité à la cohabitation dans un local déjà entamé
         const entameA = a.capaciteTotale > a.capaciteRestanteTotale;
         const entameB = b.capaciteTotale > b.capaciteRestanteTotale;
         if (entameA !== entameB) return entameA ? -1 : 1;
 
-        // 2) Éviter les locaux presque vides (< partMinEffective)
-        const petitA = a.partMin < partMinEffective;
-        const petitB = b.partMin < partMinEffective;
-        if (petitA !== petitB) return petitA ? 1 : -1;
+        // 2) Laisser en dernier les salles entre 42%-85% et amphis entre 58%-85% (palier 2 après palier 3 >=85%)
+        if (a.palierQualite !== b.palierQualite) {
+            return b.palierQualite - a.palierQualite;
+        }
 
-        // 3) Protéger les amphis : exiger un taux d'occupation >= 66% avant de privilégier 1 seul local
-        const okA = a.tauxOccupation >= SEUIL_OCCUPATION;
-        const okB = b.tauxOccupation >= SEUIL_OCCUPATION;
-        if (okA !== okB) return okA ? -1 : 1;
-
-        if (okA && okB && (a.locaux.length === 1 || b.locaux.length === 1)) {
-            if (a.locaux.length !== b.locaux.length) {
-                return a.locaux.length - b.locaux.length;
-            }
+        // 3) Minimum de locaux utilisés
+        if (a.locaux.length !== b.locaux.length) {
+            return a.locaux.length - b.locaux.length;
         }
 
         // 4) Best-Fit : minimiser les places vides résiduelles
@@ -707,12 +729,9 @@ function rechercherMeilleureCombinaisonLocaux(
             return gaspillageA - gaspillageB;
         }
 
-        if (a.locaux.length !== b.locaux.length) {
-            return a.locaux.length - b.locaux.length;
-        }
-
         return a.locaux.join().localeCompare(b.locaux.join());
     });
+
 
     combinaisons = combinaisons.slice(0, MAX_CANDIDATS_BRANCHE);
 
@@ -742,7 +761,8 @@ function affecterLocauxFixes(
     sallesAmphis,
     effectifs,
     affectationsPrecedentes = [],
-    anneeUniversitaire
+    anneeUniversitaire,
+    options = {}
 ) {
     if (
         !planning ||
@@ -1020,7 +1040,7 @@ function affecterLocauxFixes(
                 null,
                 affectationsReussies,
                 affectationsPrecedentes,
-                { dejaValide: true }
+                { dejaValide: true, autoriserSousSeuil: options.autoriserSousSeuil === true }
             );
             const combinaisons = Array.isArray(resultatRecherche.combinaisons)
                 ? resultatRecherche.combinaisons
@@ -1161,11 +1181,13 @@ window.affecterLocauxFixes = affecterLocauxFixes;
 function celluleRespecteContraintesDeplacement(filiere, celluleCandidate) {
     if (!celluleCandidate || celluleCandidate.estOccupee) return false;
     const ordre = Number(celluleCandidate.creneauOrdre);
-    const dateAff = celluleCandidate.dateAffichage;
+    const cleDateCandidate = jourCivilCelluleAffectation(celluleCandidate);
 
     return !filiere.cellules.some(function (autre) {
-        if (!autre.estOccupee || autre.dateAffichage !== dateAff) return false;
-        return Math.abs(Number(autre.creneauOrdre) - ordre) === 1;
+        if (!autre || !autre.estOccupee) return false;
+        if (jourCivilCelluleAffectation(autre) !== cleDateCandidate) return false;
+        // Interdit : même créneau ou créneaux successifs le même jour
+        return Math.abs(Number(autre.creneauOrdre) - ordre) <= 1;
     });
 }
 
@@ -1301,7 +1323,27 @@ function tenterAffectationAvecDeplacementMatieres(
             }
         }
     }
+    // Filet de sécurité anti-blocage : si une filière reste non affectée (ex: 6 étudiants < 42%),
+    // autoriser son affectation en salle (< 42%) en dernier recours.
+    if ((meilleurResultat.affectations || []).some(a => !a.succes)) {
+        const essaiSecours = affecterLocauxFixes(
+            planning,
+            sallesAmphis,
+            effectifs,
+            affectationsPrecedentes,
+            anneeUniversitaire,
+            { autoriserSousSeuil: true }
+        );
+        const nbAvant = meilleurResultat.affectations.filter(a => a.succes).length;
+        const nbSecours = essaiSecours.affectations.filter(a => a.succes).length;
+        if (nbSecours > nbAvant) {
+            meilleurResultat = essaiSecours;
+        }
+    }
 
+    return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
+
+    
     return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
 }
 
