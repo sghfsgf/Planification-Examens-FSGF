@@ -99,7 +99,17 @@
             return null;
         }
     }
-
+function jourCivilCellule(cellule) {
+    if (!cellule) return null;
+    if (typeof cellule.dateAffichage === "string") {
+        const mFR = cellule.dateAffichage.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (mFR) {
+            return mFR[3] + "-" + mFR[2].padStart(2, "0") + "-" + mFR[1].padStart(2, "0");
+        }
+    }
+    return jourCivilStrict(cellule.date);
+}
+   
     // Ordre de créneau : entier strictement positif, sinon null.
     // (null, "", false, 0 et négatifs sont refusés)
     function lireCreneauStrict(valeur) {
