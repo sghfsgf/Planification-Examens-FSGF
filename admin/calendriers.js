@@ -221,10 +221,9 @@ function construireTableauCalendrier(planning) {
 
     cellules.forEach(function (cellule) {
 
-        const dateCellule = normaliserDateCellule(
-            cellule.date || cellule.dateAffichage
-        );
-
+       const dateCellule = normaliserDateCellule(
+    cellule.dateAffichage || cellule.date
+);
         if (!dateCellule) {
             console.warn(
                 "⚠️ Date invalide :",
