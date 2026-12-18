@@ -986,7 +986,7 @@ function construireDonneesSIAD(calendriers) {
 
             for (const cellule of cellules) {
 
-                const date = cleDateSIAD(cellule.date);
+                const date = cleDateSIAD(cellule.dateAffichage || cellule.date);
 
                 if (
                     !date ||
