@@ -49,11 +49,23 @@ function jourCivilAffectation(valeur) {
     return String(date.getFullYear()).padStart(4, "0") + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
 }
 
+
+function jourCivilCelluleAffectation(cellule) {
+    if (!cellule) return null;
+    if (typeof cellule.dateAffichage === "string") {
+        const mFR = cellule.dateAffichage.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (mFR) {
+            return mFR[3] + "-" + mFR[2].padStart(2, "0") + "-" + mFR[1].padStart(2, "0");
+        }
+    }
+    return jourCivilAffectation(cellule.date);
+}
+
 function cleCreneauAffectation(cellule) {
     if (!cellule || cellule.creneauOrdre == null || cellule.creneauOrdre === "" || typeof cellule.creneauOrdre === "boolean") throw new Error("Créneau absent ou invalide.");
     const ordre = Number(cellule.creneauOrdre);
     if (!Number.isInteger(ordre) || ordre <= 0) throw new Error("Ordre de créneau invalide.");
-    return jourCivilAffectation(cellule.date) + "|" + ordre;
+    return jourCivilCelluleAffectation(cellule) + "|" + ordre;
 }
 
 function catalogueLocauxValide(salles) {
@@ -2280,7 +2292,7 @@ document.addEventListener("click", async function (evenement) {
                 } catch (_) { /* ignore */ }
 
                 (filiere.cellules || []).forEach(cellule => {
-                    const dateISO = jourCivilAffectation(cellule.date);
+                    const dateISO = jourCivilCelluleAffectation(cellule);
                     const ordre = Number(cellule.creneauOrdre);
                     const cleCreneau = dateISO + "|" + ordre;
 
@@ -2715,7 +2727,7 @@ document.addEventListener("click", async function (evenement) {
 
                 (filiere.cellules || []).forEach(cellule => {
                     if (cellule && cellule.estOccupee === true) {
-                        const dateISO = jourCivilAffectation(cellule.date);
+                        const dateISO = jourCivilCelluleAffectation(cellule);
                         const ordre = Number(cellule.creneauOrdre) || 0;
                         const horaire = (cellule.heureDebutAffichage && cellule.heureFinAffichage)
                             ? cellule.heureDebutAffichage + " - " + cellule.heureFinAffichage
