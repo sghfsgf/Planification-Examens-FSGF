@@ -1163,17 +1163,20 @@ document.head.appendChild(style);
 // =====================================================
 appliquerStyleRecap();
 Promise.all([
-chargerCalendriersRecap(),
-chargerMatieresRecap(),
-chargerSessionsRecap(),
-chargerSallesRecap()
-]).then(([calendriers, matieres, sessionsFirestore, sallesDisponibles]) => {
-const sourceFiltres = sessionsFirestore ?? calendriers;
-initialiserFiltreAnneeRecap(sourceFiltres);
-function actualiserRecapitulatif() {
-afficherRecapitulatifLocaux(calendriers, sallesDisponibles);
- afficherResumeLocauxParFiliere(calendriers, sallesDisponibles);    
-}
+    chargerCalendriersRecap(),
+    chargerMatieresRecap(),
+    chargerSessionsRecap(),
+    chargerSallesRecap(),
+    chargerEffectifsRecap()
+]).then(([calendriers, matieres, sessionsFirestore, sallesDisponibles, listeEffectifs]) => {
+    const sourceFiltres = sessionsFirestore ?? calendriers;
+    initialiserFiltreAnneeRecap(sourceFiltres);
+
+    function actualiserRecapitulatif() {
+        afficherRecapitulatifLocaux(calendriers, sallesDisponibles);
+        afficherResumeLocauxParFiliere(calendriers, sallesDisponibles, listeEffectifs);
+    }
+
 selectAnneeRecap?.addEventListener("change", () => {
 initialiserFiltreSemestreRecap(sourceFiltres, selectAnneeRecap.value);
 initialiserFiltreRegimeRecap(sourceFiltres, selectAnneeRecap.value, selectSemestreRecap.value);
