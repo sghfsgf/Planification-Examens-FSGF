@@ -1282,12 +1282,7 @@ function tenterAffectationAvecDeplacementMatieres(
 
                     deplacerMatiereEntreCellules(filiere, source, cible);
 
-                    if (!celluleRespecteContraintesDeplacement(filiere, { ...cible, estOccupee: false })) {
-                        deplacerMatiereEntreCellules(filiere, cible, source);
-                        continue;
-                    }
-
-                    const ecartApres = calculerEcartEquilibragePlanning(planning);
+                     const ecartApres = calculerEcartEquilibragePlanning(planning);
                     if (ecartApres > seuilEcartMax) {
                         deplacerMatiereEntreCellules(filiere, cible, source);
                         continue;
