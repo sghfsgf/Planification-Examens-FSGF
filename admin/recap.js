@@ -1072,27 +1072,6 @@ feuilleStats.columns.forEach(colonne => {
 colonne.width = 24;
 });
 }
-const tableFilieres = document.getElementById("tableResumeLocauxFilieres");
-if (tableFilieres && tableFilieres.querySelector("tbody tr")) {
-    const feuilleFilieres = classeur.addWorksheet("Locaux par filière");
-    [...tableFilieres.querySelectorAll("tr")].forEach((tr, rIdx) => {
-        const row = feuilleFilieres.getRow(rIdx + 1);
-        [...tr.querySelectorAll("th, td")].forEach((cell, cIdx) => {
-            const c = row.getCell(cIdx + 1);
-            c.value = cell.innerText.replace(/\s+/g, " ").trim();
-            c.font = { name: "Arial", size: 10, bold: rIdx === 0 || cIdx <= 1 };
-            c.alignment = { horizontal: cIdx === 0 ? "center" : "left", vertical: "middle", wrapText: true };
-            c.border = {
-                top: { style: "thin", color: { argb: "FFCBD5E1" } },
-                left: { style: "thin", color: { argb: "FFCBD5E1" } },
-                bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
-                right: { style: "thin", color: { argb: "FFCBD5E1" } }
-            };
-        });
-        row.commit();
-    });
-    feuilleFilieres.columns = [{ width: 12 }, { width: 26 }, { width: 55 }];
-}
 
     const tableFilieres = document.getElementById("tableResumeLocauxFilieres");
     if (tableFilieres && tableFilieres.querySelector("tbody tr")) {
