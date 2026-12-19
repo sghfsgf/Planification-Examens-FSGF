@@ -1742,4 +1742,119 @@ select:focus-visible {
   
 }
 
+/* =========================================================
+   25. SERVICE DES TIRAGES — POINTAGE, PIN & FICHE DE DÉPÔT
+========================================================= */
+
+body.mode-tirage-actif #calendriers .carte {
+    border: 2px solid #eab308;
+    box-shadow: 0 4px 18px rgba(234, 179, 8, 0.18);
+}
+
+body.mode-tirage-actif #tableauCalendrier .cellule-examen {
+    cursor: pointer !important;
+}
+
+body.mode-tirage-actif #tableauCalendrier .cellule-examen:hover {
+    outline: 2px solid #ca8a04;
+}
+
+#tableauCalendrier .cellule-examen.matiere-deposee {
+    background-color: #FFF9C4 !important;
+    background: #FFF9C4 !important;
+    border: 1.5px solid #eab308 !important;
+    color: #000000 !important;
+    font-weight: 600 !important;
+}
+
+#bandeau-info-tirage {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: #fef9c3;
+    border-left: 4px solid #eab308;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 6px;
+    font-weight: 600;
+    color: #713f12;
+}
+
+.btn-reset-tirage {
+    background: #713f12;
+    color: #ffffff;
+    border: none;
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.btn-reset-tirage:hover {
+    background: #422006;
+}
+
+#panneau-service-tirages {
+    display: none;
+    margin-top: 22px;
+    padding: 20px;
+    background: #fffbeb;
+    border: 2px solid #f59e0b;
+    border-radius: 10px;
+    box-shadow: var(--ombre);
+}
+
+#panneau-service-tirages h3 {
+    margin-top: 0;
+    color: var(--bleu-principal);
+    border-bottom: 2px solid #f59e0b;
+    padding-bottom: 8px;
+}
+
+.formulaire-depot-tirage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px dashed #d97706;
+}
+
+.formulaire-depot-tirage input[type="text"] {
+    padding: 10px 12px;
+    min-width: 280px;
+    border: 1px solid #94a3b8;
+    border-radius: 7px;
+    font-size: 15px;
+}
+
+.btn-ok-depot {
+    background: var(--vert) !important;
+    color: #ffffff !important;
+    border: none !important;
+    padding: 11px 22px !important;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-ok-depot:hover {
+    background: #146c43 !important;
+}
+
+.btn-annuler-depot {
+    background: var(--rouge) !important;
+    color: #ffffff !important;
+    border: none !important;
+    padding: 11px 16px !important;
+    border-radius: 7px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 
