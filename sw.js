@@ -1,4 +1,4 @@
-const CACHE_NAME = 'examens-fsgf-v1';
+const CACHE_NAME = 'examens-fsgf-v2';
 
 const ASSETS_TO_CACHE = [
     './',
@@ -10,6 +10,8 @@ const ASSETS_TO_CACHE = [
     './js/app.js',
     './js/calendriers.js',
     './js/data.js',
+    './js/jspdf.umd.min.js',
+    './js/jspdf.plugin.autotable.min.js',
 
     // Dossier admin
     './admin/',
