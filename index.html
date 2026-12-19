@@ -735,13 +735,107 @@
         sel.length = 0; document.getElementById('nom-enseignant-depot').value = ''; render();
     }
 
-    function toExcel() {
+        function toExcel() {
         if (!reg.length) return alert("Aucun dépôt dans le registre.");
-        const ws = XLSX.utils.json_to_sheet(reg);
+
+        const bordureFine = {
+            top: { style: "thin", color: { rgb: "000000" } },
+            bottom: { style: "thin", color: { rgb: "000000" } },
+            left: { style: "thin", color: { rgb: "000000" } },
+            right: { style: "thin", color: { rgb: "000000" } }
+        };
+
+        const styleTitre = {
+            font: { bold: true, sz: 13, color: { rgb: "1E5A8A" } },
+            alignment: { horizontal: "center", vertical: "center" }
+        };
+
+        const styleSousTitre = {
+            font: { italic: true, sz: 10, color: { rgb: "475569" } },
+            alignment: { horizontal: "center", vertical: "center" }
+        };
+
+        const styleEntete = {
+            font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+            fill: { fgColor: { rgb: "1E5A8A" } },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true },
+            border: bordureFine
+        };
+
+        const styleCelluleCentre = {
+            font: { sz: 10, color: { rgb: "000000" } },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true },
+            border: bordureFine
+        };
+
+        const styleCelluleGauche = {
+            font: { sz: 10, color: { rgb: "000000" } },
+            alignment: { horizontal: "left", vertical: "center", wrapText: true },
+            border: bordureFine
+        };
+
+        const dateExport = new Date().toLocaleString('fr-FR');
+        const lignes = [
+            [{ v: "FACULTÉ DES SCIENCES DE GAFSA — REGISTRE DU SERVICE DES TIRAGES", s: styleTitre }],
+            [{ v: "Édité le : " + dateExport, s: styleSousTitre }],
+            [],
+            [
+                { v: "N°", s: styleEntete },
+                { v: "Enseignant déposant", s: styleEntete },
+                { v: "Date & Heure dépôt", s: styleEntete },
+                { v: "Niveau", s: styleEntete },
+                { v: "Filière", s: styleEntete },
+                { v: "Matière", s: styleEntete },
+                { v: "Créneau", s: styleEntete },
+                { v: "Date examen", s: styleEntete },
+                { v: "Statut", s: styleEntete }
+            ]
+        ];
+
+        reg.forEach((x, idx) => {
+            lignes.push([
+                { v: reg.length - idx, s: styleCelluleCentre },
+                { v: x.ens, s: styleCelluleGauche },
+                { v: x.depot, s: styleCelluleCentre },
+                { v: x.niv, s: styleCelluleCentre },
+                { v: x.fil, s: styleCelluleCentre },
+                { v: x.mat, s: styleCelluleGauche },
+                { v: x.cren, s: styleCelluleCentre },
+                { v: x.date, s: styleCelluleCentre },
+                { v: "Déposé", s: styleCelluleCentre }
+            ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(lignes);
+
+        // Fusionner les deux lignes de titre sur les 9 colonnes
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+        ];
+
+        // Largeurs optimales des colonnes
+        ws['!cols'] = [
+            { wch: 6 },   // N°
+            { wch: 26 },  // Enseignant
+            { wch: 22 },  // Date & Heure dépôt
+            { wch: 10 },  // Niveau
+            { wch: 16 },  // Filière
+            { wch: 32 },  // Matière
+            { wch: 16 },  // Créneau
+            { wch: 24 },  // Date examen
+            { wch: 12 }   // Statut
+        ];
+
+        // Hauteur des lignes (titre + en-têtes)
+        ws['!rows'] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
+
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Registre_Tirages");
-        XLSX.writeFile(wb, "Registre_Tirages_FSGF.xlsx");
+        const dateFichier = new Date().toLocaleDateString('fr-FR').split('/').join('-');
+        XLSX.writeFile(wb, `Registre_Tirages_FSGF_${dateFichier}.xlsx`);
     }
+
 })();
 </script>
 </body>
