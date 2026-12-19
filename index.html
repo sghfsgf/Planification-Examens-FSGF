@@ -557,8 +557,6 @@
 <!-- =====================================================
      MODULE SERVICE DES TIRAGES (POINTAGE, PIN & FICHE PDF)
     ====================================================== -->
-<script src="js/jspdf.umd.min.js"></script>
-<script src="js/jspdf.plugin.autotable.min.js"></script>
 
 <script>
 (function() {
@@ -926,6 +924,429 @@
 })();
 </script>
 
+<!-- =====================================================
+     MODULE SERVICE DES TIRAGES (HISTORIQUE, IMPRESSION & EXCEL)
+====================================================== -->
+<script>
+(function() {
+    // Code PIN modifiable pour réinitialiser les couleurs jaunes et l'historique
+    const CODE_PIN_TIRAGE = "2026";
+
+    let modeTirage = false;
+    let selectionCourante = [];
+    let depotsHistorique = JSON.parse(localStorage.getItem('fsgf_depots_tirage') || '[]');
+    let historiqueFichesValidees = JSON.parse(localStorage.getItem('fsgf_fiches_validees') || '[]');
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const carteCalendrier = document.querySelector('#calendriers .carte');
+        const conteneurTableau = document.querySelector('#calendriers .tableau-conteneur');
+
+        if (!carteCalendrier || !conteneurTableau) return;
+
+        // 1. Bandeau d'instruction + Bouton Réinitialiser PIN
+        const bandeauInfo = document.createElement('div');
+        bandeauInfo.id = 'bandeau-info-tirage';
+        bandeauInfo.innerHTML = `
+            <span>🖨️ MODE SERVICE DES TIRAGES : Cliquez sur une ou plusieurs matières pour les passer en jaune clair et établir la fiche de dépôt.</span>
+            <button type="button" class="btn-reset-tirage" id="btnResetCouleursJaunes">
+                🔄 Réinitialiser les couleurs jaunes
+            </button>
+        `;
+        carteCalendrier.insertBefore(bandeauInfo, conteneurTableau);
+
+        // 2. Panneau permanent de dépôt et d'historique
+        const panneau = document.createElement('div');
+        panneau.id = 'panneau-service-tirages';
+        panneau.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:2px solid #f59e0b; padding-bottom:8px; margin-bottom:14px;">
+                <h3 style="margin:0; border:none; padding:0;">🖨️ Fiche de Dépôt &amp; Registre — Service des Tirages (FSGF)</h3>
+                <button type="button" id="btnExporterRegistreExcel" style="background:#1e5a8a; color:#fff; border:none; padding:9px 15px; border-radius:7px; font-weight:600; cursor:pointer;">
+                    📥 Exporter tout le registre (Excel)
+                </button>
+            </div>
+            <div class="tableau-conteneur">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Enseignant</th>
+                            <th>Date &amp; Heure dépôt</th>
+                            <th>Niveau</th>
+                            <th>Filière</th>
+                            <th>Matière</th>
+                            <th>Créneau</th>
+                            <th>Date examen</th>
+                            <th>Statut / Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="liste-matieres-depot"></tbody>
+                </table>
+            </div>
+            <div class="formulaire-depot-tirage">
+                <label for="nom-enseignant-depot"><strong>Nom de l'enseignant :</strong></label>
+                <input type="text" id="nom-enseignant-depot" placeholder="Ex : Ben Salah Mohamed">
+                <button type="button" class="btn-ok-depot" id="btnValiderDepotOK">OK (Imprimer l'accusé)</button>
+                <button type="button" class="btn-annuler-depot" id="btnAnnulerDepot">Annuler la sélection</button>
+            </div>
+        `;
+        conteneurTableau.insertAdjacentElement('afterend', panneau);
+
+        // Événements
+        document.getElementById('nom-enseignant-depot').addEventListener('input', actualiserPanneauDepot);
+        document.getElementById('btnValiderDepotOK').addEventListener('click', validerEtEnregistrerDepot);
+        document.getElementById('btnAnnulerDepot').addEventListener('click', annulerSelectionCourante);
+        document.getElementById('btnResetCouleursJaunes').addEventListener('click', reinitialiserCouleursAvecPIN);
+        document.getElementById('btnExporterRegistreExcel').addEventListener('click', exporterRegistreExcel);
+
+        // Observer les rechargements du calendrier
+        const tableau = document.getElementById('tableauCalendrier');
+        const observer = new MutationObserver(() => {
+            restaurerCouleursJaunes();
+        });
+        observer.observe(tableau, { childList: true, subtree: true });
+
+        // Clic sur les matières du calendrier
+        tableau.addEventListener('click', (e) => {
+            if (!modeTirage) return;
+            const cellule = e.target.closest('.cellule-examen');
+            if (!cellule) return;
+
+            extraireEtAjouterMatiere(cellule);
+        });
+    });
+
+    window.activerModeTirage = function() {
+        modeTirage = true;
+        document.body.classList.add('mode-tirage-actif');
+
+        document.querySelectorAll('.section-app').forEach(sec => sec.classList.remove('active'));
+        const secCal = document.getElementById('calendriers');
+        if (secCal) secCal.classList.add('active');
+
+        const bandeau = document.getElementById('bandeau-info-tirage');
+        if (bandeau) bandeau.style.display = 'flex';
+
+        restaurerCouleursJaunes();
+        actualiserPanneauDepot();
+    };
+
+    window.desactiverModeTirage = function() {
+        modeTirage = false;
+        document.body.classList.remove('mode-tirage-actif');
+        const bandeau = document.getElementById('bandeau-info-tirage');
+        const panneau = document.getElementById('panneau-service-tirages');
+        if (bandeau) bandeau.style.display = 'none';
+        if (panneau) panneau.style.display = 'none';
+    };
+
+    function reinitialiserCouleursAvecPIN() {
+        const saisie = prompt("🔐 Entrez le code PIN du Service des Tirages pour réinitialiser les couleurs jaunes et le registre :");
+        if (saisie === null) return;
+
+        if (saisie.trim() !== CODE_PIN_TIRAGE) {
+            alert("❌ Code PIN incorrect. Réinitialisation annulée.");
+            return;
+        }
+
+        if (!confirm("⚠️ Confirmez-vous la remise à zéro de toutes les matières en jaune clair et de l'historique des dépôts ?")) {
+            return;
+        }
+
+        depotsHistorique.length = 0;
+        historiqueFichesValidees.length = 0;
+        selectionCourante.length = 0;
+
+        localStorage.removeItem('fsgf_depots_tirage');
+        localStorage.removeItem('fsgf_fiches_validees');
+
+        document.querySelectorAll('#tableauCalendrier .cellule-examen.matiere-deposee').forEach(cell => {
+            cell.classList.remove('matiere-deposee');
+        });
+
+        document.getElementById('nom-enseignant-depot').value = '';
+        document.getElementById('panneau-service-tirages').style.display = 'none';
+        alert("✅ Toutes les couleurs jaunes et le registre ont été réinitialisés.");
+    }
+
+    function extraireEtAjouterMatiere(cellule) {
+        const ligne = cellule.parentElement;
+        const tableau = document.getElementById('tableauCalendrier');
+
+        const niveau = document.getElementById('selectNiveau')?.value || '';
+        const semestre = document.getElementById('selectSemestre')?.value || '';
+        const regime = document.getElementById('selectRegime')?.value || '';
+        const session = document.getElementById('selectSession')?.value || '';
+
+        const filiere = (ligne.cells[0]?.textContent || '').trim();
+        const matiere = cellule.textContent.trim().replace(/\s+/g, ' ');
+
+        let colStart = 0;
+        for (let i = 0; i < cellule.cellIndex; i++) {
+            colStart += ligne.cells[i].colSpan || 1;
+        }
+
+        let dateExamen = '';
+        let creneau = '';
+
+        const theadRows = tableau.querySelectorAll('thead tr');
+        if (theadRows.length >= 2) {
+            let cursor = 0;
+            for (const th of theadRows[0].cells) {
+                const span = th.colSpan || 1;
+                if (colStart >= cursor && colStart < cursor + span) {
+                    dateExamen = th.textContent.trim().replace(/\s+/g, ' ');
+                    break;
+                }
+                cursor += span;
+            }
+            if (theadRows[1].cells[colStart]) {
+                creneau = theadRows[1].cells[colStart].textContent.trim().replace(/\s+/g, ' ');
+            }
+        } else if (theadRows.length === 1) {
+            dateExamen = theadRows[0].cells[colStart]?.textContent.trim() || '';
+        }
+
+        const idUnique = `${niveau}_${semestre}_${regime}_${session}_${filiere}_${matiere}_${dateExamen}_${creneau}`;
+
+        cellule.classList.add('matiere-deposee');
+
+        if (!selectionCourante.some(item => item.id === idUnique)) {
+            selectionCourante.push({
+                id: idUnique,
+                niveau,
+                filiere,
+                matiere,
+                creneau,
+                date: dateExamen,
+                cellule
+            });
+        }
+
+        actualiserPanneauDepot();
+    }
+
+    function restaurerCouleursJaunes() {
+        const tableau = document.getElementById('tableauCalendrier');
+        if (!tableau) return;
+
+        const niveau = document.getElementById('selectNiveau')?.value || '';
+        const semestre = document.getElementById('selectSemestre')?.value || '';
+        const regime = document.getElementById('selectRegime')?.value || '';
+        const session = document.getElementById('selectSession')?.value || '';
+
+        tableau.querySelectorAll('.cellule-examen').forEach(cellule => {
+            const ligne = cellule.parentElement;
+            const filiere = (ligne.cells[0]?.textContent || '').trim();
+            const matiere = cellule.textContent.trim().replace(/\s+/g, ' ');
+
+            let colStart = 0;
+            for (let i = 0; i < cellule.cellIndex; i++) {
+                colStart += ligne.cells[i].colSpan || 1;
+            }
+
+            let dateExamen = '';
+            let creneau = '';
+            const theadRows = tableau.querySelectorAll('thead tr');
+if (theadRows.length >= 2) {
+let cursor = 0;
+for (const th of theadRows[0].cells) {
+const span = th.colSpan || 1;
+if (colStart >= cursor && colStart < cursor + span) {
+dateExamen = th.textContent.trim().replace(/\s+/g, ' ');
+break;
+}
+cursor += span;
+}
+if (theadRows[1].cells[colStart]) {
+creneau = theadRows[1].cells[colStart].textContent.trim().replace(/\s+/g, ' ');
+}
+}
+const idUnique = ${niveau}_${semestre}_${regime}_${session}_${filiere}_${matiere}_${dateExamen}_${creneau};
+if (depotsHistorique.includes(idUnique) || selectionCourante.some(s => s.id === idUnique)) {
+cellule.classList.add('matiere-deposee');
+}
+});
+}
+function actualiserPanneauDepot() {
+const panneau = document.getElementById('panneau-service-tirages');
+const tbody = document.getElementById('liste-matieres-depot');
+const nomSaisi = (document.getElementById('nom-enseignant-depot')?.value || '').trim();
+const maintenant = new Date();
+const dateHeureActuelle = ${maintenant.toLocaleDateString('fr-FR')} à ${maintenant.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })};
+tbody.innerHTML = '';
+// 1. Lignes en cours de saisie (surlignées en jaune)
+selectionCourante.forEach((item, index) => {
+const tr = document.createElement('tr');
+tr.style.backgroundColor = '#fef9c3';
+tr.innerHTML = `
+${nomSaisi || 'En cours de saisie...'}
+${dateHeureActuelle}
+${item.niveau}
+${item.filiere}
+${item.matiere}
+${item.creneau}
+${item.date}
+`;
+tbody.appendChild(tr);
+});
+// 2. Historique permanent des dépôts déjà validés
+historiqueFichesValidees.forEach((item) => {
+const tr = document.createElement('tr');
+tr.innerHTML = `
+${item.enseignant}
+${item.dateHeureDepot}
+${item.niveau}
+${item.filiere}
+${item.matiere}
+${item.creneau}
+${item.date}
+✔ Déposé
+`;
+tbody.appendChild(tr);
+});
+const doitAfficher = selectionCourante.length > 0 || historiqueFichesValidees.length > 0;
+panneau.style.display = doitAfficher ? 'block' : 'none';
+}
+window.retirerMatiereDepot = function(index) {
+const item = selectionCourante[index];
+if (item && !depotsHistorique.includes(item.id) && item.cellule) {
+item.cellule.classList.remove('matiere-deposee');
+}
+selectionCourante.splice(index, 1);
+actualiserPanneauDepot();
+};
+function annulerSelectionCourante() {
+selectionCourante.forEach(item => {
+if (!depotsHistorique.includes(item.id) && item.cellule) {
+item.cellule.classList.remove('matiere-deposee');
+}
+});
+selectionCourante.length = 0;
+document.getElementById('nom-enseignant-depot').value = '';
+actualiserPanneauDepot();
+}
+function validerEtEnregistrerDepot() {
+const nomEnseignant = document.getElementById('nom-enseignant-depot').value.trim();
+if (!nomEnseignant) {
+alert("Veuillez saisir le nom de l'enseignant déposant.");
+document.getElementById('nom-enseignant-depot').focus();
+return;
+}
+if (selectionCourante.length === 0) {
+alert("Veuillez sélectionner au moins une matière dans le calendrier.");
+return;
+}
+const maintenant = new Date();
+const dateDepot = maintenant.toLocaleDateString('fr-FR');
+const heureDepot = maintenant.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const dateHeureComplete = ${dateDepot} à ${heureDepot};
+// Sauvegarde définitive en jaune clair et ajout dans l'historique permanent
+selectionCourante.forEach(item => {
+if (!depotsHistorique.includes(item.id)) {
+depotsHistorique.push(item.id);
+}
+historiqueFichesValidees.unshift({
+enseignant: nomEnseignant,
+dateHeureDepot: dateHeureComplete,
+niveau: item.niveau,
+filiere: item.filiere,
+matiere: item.matiere,
+creneau: item.creneau,
+date: item.date
+});
+});
+localStorage.setItem('fsgf_depots_tirage', JSON.stringify(depotsHistorique));
+localStorage.setItem('fsgf_fiches_validees', JSON.stringify(historiqueFichesValidees));
+// Génération de l'Accusé de Réception prêt à imprimer / enregistrer en PDF
+const lignesHTML = selectionCourante.map(item => `
+${nomEnseignant}
+${dateHeureComplete}${item.niveau}${item.filiere}${item.matiere}${item.creneau}${item.date}`).join('');
+const nomPropre = nomEnseignant.replace(/[^a-zA-Z0-9À-ÿ_-]+/g, '_');
+const datePropre = dateDepot.split('/').join('-');
+const titreFichier = Fiche_Depot_${nomPropre}_${datePropre};
+const fenetreFiche = window.open('', '_blank', 'width=1050,height=750');
+if (fenetreFiche) {
+fenetreFiche.document.write(`
+
+
+
+
+${titreFichier}
+
+@page { size: A4 landscape; margin: 14mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #000; margin: 0; padding: 15px; }
+.entete-fiche { border-bottom: 2px solid #1e5a8a; padding-bottom: 10px; margin-bottom: 16px; }
+.entete-fiche h1 { margin: 0; font-size: 18pt; color: #1e5a8a; }
+.entete-fiche h2 { margin: 4px 0 0; font-size: 13pt; color: #333; }
+.infos-depot { margin-bottom: 16px; font-size: 11pt; line-height: 1.6; background: #f8fafc; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10pt; }
+th, td { border: 1px solid #000; padding: 8px 10px; text-align: center; }
+th { background-color: #1e5a8a; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 11pt; font-weight: bold; }
+
+
+
+
+FACULTÉ DES SCIENCES DE GAFSA
+ACCUSÉ DE RÉCEPTION — DÉPÔT DE SUJET D'EXAMEN (SERVICE DES TIRAGES)
+
+
+Enseignant déposant : ${nomEnseignant}
+Date et heure exactes du dépôt : ${dateHeureComplete}
+${lignesHTML}
+
+Enseignant	Date & Heure dépôt	Niveau	Filière	Matière	Créneau	Date examen
+
+Bloc complet à coller juste avant </body> dans index.htmlExporter vers Sheets
+Signature de l'enseignant :
+Cachet & Visa du Service des Tirages :
+
+
+window.onload = function() {
+window.focus();
+window.print();
+};
+</script>
+
+
+`);
+fenetreFiche.document.close();
+} else {
+alert("⚠️ Votre navigateur a bloqué la fenêtre d'impression. Autorisez les fenêtres pop-up pour ce site.");
+}
+// Réinitialiser la saisie en cours tout en conservant l'historique affiché
+selectionCourante.length = 0;
+document.getElementById('nom-enseignant-depot').value = '';
+actualiserPanneauDepot();
+}
+// Export complet de tout l'historique vers Excel (.xlsx)
+function exporterRegistreExcel() {
+if (historiqueFichesValidees.length === 0) {
+alert("Aucun dépôt validé dans le registre pour le moment.");
+return;
+}
+if (typeof XLSX === 'undefined') {
+alert("Erreur : la bibliothèque Excel (XLSX) n'est pas disponible.");
+return;
+}
+const donneesExcel = historiqueFichesValidees.map((item, idx) => ({
+"N°": historiqueFichesValidees.length - idx,
+"Enseignant": item.enseignant,
+"Date & Heure dépôt": item.dateHeureDepot,
+"Niveau": item.niveau,
+"Filière": item.filiere,
+"Matière": item.matiere,
+"Créneau": item.creneau,
+"Date examen": item.date,
+"Statut": "Déposé"
+}));
+const feuille = XLSX.utils.json_to_sheet(donneesExcel);
+const classeur = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(classeur, feuille, "Registre_Tirages");
+const dateJour = new Date().toLocaleDateString('fr-FR').split('/').join('-');
+XLSX.writeFile(classeur, Registre_Service_Tirages_FSGF_${dateJour}.xlsx);
+}
+})();
+    
 </body>
 
 </html>
