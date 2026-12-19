@@ -595,11 +595,13 @@
                 <table>
                     <thead>
                         <tr>
+                            <th>Enseignant</th>
+                            <th>Date &amp; Heure dépôt</th>
                             <th>Niveau</th>
                             <th>Filière</th>
                             <th>Matière</th>
                             <th>Créneau</th>
-                            <th>Date</th>
+                            <th>Date examen</th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -615,7 +617,9 @@
         `;
         conteneurTableau.insertAdjacentElement('afterend', panneau);
 
+        document.getElementById('nom-enseignant-depot').addEventListener('input', actualiserPanneauDepot);
         document.getElementById('btnValiderDepotOK').addEventListener('click', validerEtEnregistrerDepot);
+
         document.getElementById('btnAnnulerDepot').addEventListener('click', annulerSelectionCourante);
         document.getElementById('btnResetCouleursJaunes').addEventListener('click', reinitialiserCouleursAvecPIN);
 
@@ -788,11 +792,18 @@
     function actualiserPanneauDepot() {
         const panneau = document.getElementById('panneau-service-tirages');
         const tbody = document.getElementById('liste-matieres-depot');
+        const nomSaisi = (document.getElementById('nom-enseignant-depot')?.value || '').trim();
+
+        const maintenant = new Date();
+        const dateHeureActuelle = `${maintenant.toLocaleDateString('fr-FR')} à ${maintenant.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+
         tbody.innerHTML = '';
 
         selectionCourante.forEach((item, index) => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
+                <td><strong>${nomSaisi || '<em style="color:#b45309;">À saisir ci-dessous...</em>'}</strong></td>
+                <td>${dateHeureActuelle}</td>
                 <td>${item.niveau}</td>
                 <td>${item.filiere}</td>
                 <td>${item.matiere}</td>
@@ -828,7 +839,7 @@
                 item.cellule.classList.remove('matiere-deposee');
             }
         });
-        selectionCourante = [];
+        selectionCourante.length = 0;
         document.getElementById('nom-enseignant-depot').value = '';
         document.getElementById('panneau-service-tirages').style.display = 'none';
     }
@@ -857,9 +868,14 @@
         });
         localStorage.setItem('fsgf_depots_tirage', JSON.stringify(depotsHistorique));
 
-        // Génération PDF
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
+        // Détection compatible jsPDF v2, v3 et v4
+        const JsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+        if (!JsPDFConstructor) {
+            alert("Erreur : jsPDF n'est pas encore chargé. Rechargez la page avec Ctrl + F5.");
+            return;
+        }
+
+        const doc = new JsPDFConstructor({ orientation: 'landscape' });
 
         doc.setFontSize(14);
         doc.setFont(undefined, 'bold');
@@ -870,11 +886,13 @@
 
         doc.setFontSize(10);
         doc.setFont(undefined, 'normal');
-        doc.text(`Date de dépôt : ${dateDepot}   |   Heure de dépôt : ${heureDepot}`, 14, 38);
+        doc.text(`Date de dépôt : ${dateDepot}   |   Heure de dépôt : ${heureDepot}`, 14, 36);
         doc.setFont(undefined, 'bold');
-        doc.text(`Enseignant déposant : ${nomEnseignant}`, 14, 45);
+        doc.text(`Enseignant déposant : ${nomEnseignant}`, 14, 43);
 
         const lignesTableau = selectionCourante.map(item => [
+            nomEnseignant,
+            `${dateDepot} ${heureDepot}`,
             item.niveau,
             item.filiere,
             item.matiere,
@@ -883,8 +901,8 @@
         ]);
 
         doc.autoTable({
-            startY: 52,
-            head: [['Niveau', 'Filière', 'Matière', 'Créneau', 'Date']],
+            startY: 50,
+            head: [['Enseignant', 'Date & Heure dépôt', 'Niveau', 'Filière', 'Matière', 'Créneau', 'Date examen']],
             body: lignesTableau,
             theme: 'grid',
             headStyles: { fillColor: [30, 90, 138] },
@@ -894,14 +912,14 @@
         const finalY = doc.lastAutoTable.finalY + 18;
         doc.setFont(undefined, 'normal');
         doc.text("Signature de l'enseignant :", 14, finalY);
-        doc.text("Cachet & Visa du Service des Tirages :", 120, finalY);
+        doc.text("Cachet & Visa du Service des Tirages :", 180, finalY);
 
         const nomPropre = nomEnseignant.replace(/[^a-zA-Z0-9À-ÿ_-]+/g, '_');
-        const datePropre = dateDepot.replace(/\//g, '-');
+        const datePropre = dateDepot.split('/').join('-');
         doc.save(`Fiche_Depot_${nomPropre}_${datePropre}.pdf`);
 
         // Réinitialisation du panneau pour le prochain enseignant
-        selectionCourante = [];
+        selectionCourante.length = 0;
         document.getElementById('nom-enseignant-depot').value = '';
         document.getElementById('panneau-service-tirages').style.display = 'none';
     }
