@@ -95,24 +95,34 @@
          MENU PRINCIPAL — SITE PUBLIC
     ====================================================== -->
 
-    <nav class="menu-principal">
+       <nav class="menu-principal">
 
         <button
             type="button"
             data-section="accueil"
+            onclick="desactiverModeTirage()"
         >
             🏠 Accueil
         </button>
 
-
         <button
             type="button"
             data-section="calendriers"
+            onclick="desactiverModeTirage()"
         >
             📅 Calendriers
         </button>
 
+        <button
+            type="button"
+            id="btnMenuServiceTirages"
+            onclick="activerModeTirage()"
+        >
+            🖨️ Service des Tirages
+        </button>
+
     </nav>
+
 
 
     <!-- =====================================================
@@ -544,7 +554,362 @@
     })();
 </script>
 
+<!-- =====================================================
+     MODULE SERVICE DES TIRAGES (POINTAGE, PIN & FICHE PDF)
+    ====================================================== -->
+<script src="js/jspdf.umd.min.js"></script>
+<script src="js/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+(function() {
+    // Code PIN modifiable pour réinitialiser les couleurs jaunes
+    const CODE_PIN_TIRAGE = "2026";
+
+    let modeTirage = false;
+    let selectionCourante = [];
+    let depotsHistorique = JSON.parse(localStorage.getItem('fsgf_depots_tirage') || '[]');
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const carteCalendrier = document.querySelector('#calendriers .carte');
+        const conteneurTableau = document.querySelector('#calendriers .tableau-conteneur');
+
+        if (!carteCalendrier || !conteneurTableau) return;
+
+        // 1. Bandeau d'aide + bouton de réinitialisation PIN
+        const bandeauInfo = document.createElement('div');
+        bandeauInfo.id = 'bandeau-info-tirage';
+        bandeauInfo.innerHTML = `
+            <span>🖨️ MODE SERVICE DES TIRAGES : Cliquez sur une ou plusieurs matières pour les passer en jaune clair et établir la fiche de dépôt.</span>
+            <button type="button" class="btn-reset-tirage" id="btnResetCouleursJaunes">
+                🔄 Réinitialiser les couleurs jaunes
+            </button>
+        `;
+        carteCalendrier.insertBefore(bandeauInfo, conteneurTableau);
+
+        // 2. Panneau de dépôt des matières
+        const panneau = document.createElement('div');
+        panneau.id = 'panneau-service-tirages';
+        panneau.innerHTML = `
+            <h3>🖨️ Fiche de Dépôt — Service des Tirages (FSGF)</h3>
+            <div class="tableau-conteneur">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Niveau</th>
+                            <th>Filière</th>
+                            <th>Matière</th>
+                            <th>Créneau</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="liste-matieres-depot"></tbody>
+                </table>
+            </div>
+            <div class="formulaire-depot-tirage">
+                <label for="nom-enseignant-depot"><strong>Nom de l'enseignant :</strong></label>
+                <input type="text" id="nom-enseignant-depot" placeholder="Ex : Ben Salah Mohamed">
+                <button type="button" class="btn-ok-depot" id="btnValiderDepotOK">OK (Enregistrer la fiche)</button>
+                <button type="button" class="btn-annuler-depot" id="btnAnnulerDepot">Annuler la sélection</button>
+            </div>
+        `;
+        conteneurTableau.insertAdjacentElement('afterend', panneau);
+
+        document.getElementById('btnValiderDepotOK').addEventListener('click', validerEtEnregistrerDepot);
+        document.getElementById('btnAnnulerDepot').addEventListener('click', annulerSelectionCourante);
+        document.getElementById('btnResetCouleursJaunes').addEventListener('click', reinitialiserCouleursAvecPIN);
+
+        // Observer les rechargements du calendrier
+        const tableau = document.getElementById('tableauCalendrier');
+        const observer = new MutationObserver(() => {
+            restaurerCouleursJaunes();
+        });
+        observer.observe(tableau, { childList: true, subtree: true });
+
+        // Clic sur les matières du calendrier
+        tableau.addEventListener('click', (e) => {
+            if (!modeTirage) return;
+            const cellule = e.target.closest('.cellule-examen');
+            if (!cellule) return;
+
+            extraireEtAjouterMatiere(cellule);
+        });
+    });
+
+    window.activerModeTirage = function() {
+        modeTirage = true;
+        document.body.classList.add('mode-tirage-actif');
+
+        document.querySelectorAll('.section-app').forEach(sec => sec.classList.remove('active'));
+        const secCal = document.getElementById('calendriers');
+        if (secCal) secCal.classList.add('active');
+
+        const bandeau = document.getElementById('bandeau-info-tirage');
+        if (bandeau) bandeau.style.display = 'flex';
+
+        restaurerCouleursJaunes();
+    };
+
+    window.desactiverModeTirage = function() {
+        modeTirage = false;
+        document.body.classList.remove('mode-tirage-actif');
+        const bandeau = document.getElementById('bandeau-info-tirage');
+        const panneau = document.getElementById('panneau-service-tirages');
+        if (bandeau) bandeau.style.display = 'none';
+        if (panneau) panneau.style.display = 'none';
+    };
+
+    function reinitialiserCouleursAvecPIN() {
+        const saisie = prompt("🔐 Entrez le code PIN du Service des Tirages pour réinitialiser toutes les couleurs jaunes :");
+        if (saisie === null) return;
+
+        if (saisie.trim() !== CODE_PIN_TIRAGE) {
+            alert("❌ Code PIN incorrect. Réinitialisation annulée.");
+            return;
+        }
+
+        if (!confirm("⚠️ Confirmez-vous la remise à zéro de toutes les matières marquées en jaune clair ?")) {
+            return;
+        }
+
+        depotsHistorique = [];
+        selectionCourante = [];
+        localStorage.removeItem('fsgf_depots_tirage');
+
+        document.querySelectorAll('#tableauCalendrier .cellule-examen.matiere-deposee').forEach(cell => {
+            cell.classList.remove('matiere-deposee');
+        });
+
+        document.getElementById('nom-enseignant-depot').value = '';
+        document.getElementById('panneau-service-tirages').style.display = 'none';
+        alert("✅ Toutes les couleurs jaunes ont été réinitialisées.");
+    }
+
+    function extraireEtAjouterMatiere(cellule) {
+        const ligne = cellule.parentElement;
+        const tableau = document.getElementById('tableauCalendrier');
+
+        const niveau = document.getElementById('selectNiveau')?.value || '';
+        const semestre = document.getElementById('selectSemestre')?.value || '';
+        const regime = document.getElementById('selectRegime')?.value || '';
+        const session = document.getElementById('selectSession')?.value || '';
+
+        const filiere = (ligne.cells[0]?.textContent || '').trim();
+        const matiere = cellule.textContent.trim().replace(/\s+/g, ' ');
+
+        let colStart = 0;
+        for (let i = 0; i < cellule.cellIndex; i++) {
+            colStart += ligne.cells[i].colSpan || 1;
+        }
+
+        let dateExamen = '';
+        let creneau = '';
+
+        const theadRows = tableau.querySelectorAll('thead tr');
+        if (theadRows.length >= 2) {
+            let cursor = 0;
+            for (const th of theadRows[0].cells) {
+                const span = th.colSpan || 1;
+                if (colStart >= cursor && colStart < cursor + span) {
+                    dateExamen = th.textContent.trim().replace(/\s+/g, ' ');
+                    break;
+                }
+                cursor += span;
+            }
+            if (theadRows[1].cells[colStart]) {
+                creneau = theadRows[1].cells[colStart].textContent.trim().replace(/\s+/g, ' ');
+            }
+        } else if (theadRows.length === 1) {
+            dateExamen = theadRows[0].cells[colStart]?.textContent.trim() || '';
+        }
+
+        const idUnique = `${niveau}_${semestre}_${regime}_${session}_${filiere}_${matiere}_${dateExamen}_${creneau}`;
+
+        cellule.classList.add('matiere-deposee');
+
+        if (!selectionCourante.some(item => item.id === idUnique)) {
+            selectionCourante.push({
+                id: idUnique,
+                niveau,
+                filiere,
+                matiere,
+                creneau,
+                date: dateExamen,
+                cellule
+            });
+        }
+
+        actualiserPanneauDepot();
+    }
+
+    function restaurerCouleursJaunes() {
+        const tableau = document.getElementById('tableauCalendrier');
+        if (!tableau) return;
+
+        const niveau = document.getElementById('selectNiveau')?.value || '';
+        const semestre = document.getElementById('selectSemestre')?.value || '';
+        const regime = document.getElementById('selectRegime')?.value || '';
+        const session = document.getElementById('selectSession')?.value || '';
+
+        tableau.querySelectorAll('.cellule-examen').forEach(cellule => {
+            const ligne = cellule.parentElement;
+            const filiere = (ligne.cells[0]?.textContent || '').trim();
+            const matiere = cellule.textContent.trim().replace(/\s+/g, ' ');
+
+            let colStart = 0;
+            for (let i = 0; i < cellule.cellIndex; i++) {
+                colStart += ligne.cells[i].colSpan || 1;
+            }
+
+            let dateExamen = '';
+            let creneau = '';
+            const theadRows = tableau.querySelectorAll('thead tr');
+            if (theadRows.length >= 2) {
+                let cursor = 0;
+                for (const th of theadRows[0].cells) {
+                    const span = th.colSpan || 1;
+                    if (colStart >= cursor && colStart < cursor + span) {
+                        dateExamen = th.textContent.trim().replace(/\s+/g, ' ');
+                        break;
+                    }
+                    cursor += span;
+                }
+                if (theadRows[1].cells[colStart]) {
+                    creneau = theadRows[1].cells[colStart].textContent.trim().replace(/\s+/g, ' ');
+                }
+            }
+
+            const idUnique = `${niveau}_${semestre}_${regime}_${session}_${filiere}_${matiere}_${dateExamen}_${creneau}`;
+            if (depotsHistorique.includes(idUnique) || selectionCourante.some(s => s.id === idUnique)) {
+                cellule.classList.add('matiere-deposee');
+            }
+        });
+    }
+    function actualiserPanneauDepot() {
+        const panneau = document.getElementById('panneau-service-tirages');
+        const tbody = document.getElementById('liste-matieres-depot');
+        tbody.innerHTML = '';
+
+        selectionCourante.forEach((item, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${item.niveau}</td>
+                <td>${item.filiere}</td>
+                <td>${item.matiere}</td>
+                <td>${item.creneau}</td>
+                <td>${item.date}</td>
+                <td>
+                    <button type="button" onclick="retirerMatiereDepot(${index})" style="color:#c0392b; font-weight:bold; cursor:pointer;">
+                        ✖ Retirer
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        panneau.style.display = selectionCourante.length > 0 ? 'block' : 'none';
+        if (selectionCourante.length > 0) {
+            panneau.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    window.retirerMatiereDepot = function(index) {
+        const item = selectionCourante[index];
+        if (item && !depotsHistorique.includes(item.id) && item.cellule) {
+            item.cellule.classList.remove('matiere-deposee');
+        }
+        selectionCourante.splice(index, 1);
+        actualiserPanneauDepot();
+    };
+
+    function annulerSelectionCourante() {
+        selectionCourante.forEach(item => {
+            if (!depotsHistorique.includes(item.id) && item.cellule) {
+                item.cellule.classList.remove('matiere-deposee');
+            }
+        });
+        selectionCourante = [];
+        document.getElementById('nom-enseignant-depot').value = '';
+        document.getElementById('panneau-service-tirages').style.display = 'none';
+    }
+
+    function validerEtEnregistrerDepot() {
+        const nomEnseignant = document.getElementById('nom-enseignant-depot').value.trim();
+        if (!nomEnseignant) {
+            alert("Veuillez saisir le nom de l'enseignant déposant.");
+            document.getElementById('nom-enseignant-depot').focus();
+            return;
+        }
+        if (selectionCourante.length === 0) {
+            alert("Veuillez sélectionner au moins une matière dans le calendrier.");
+            return;
+        }
+
+        const maintenant = new Date();
+        const dateDepot = maintenant.toLocaleDateString('fr-FR');
+        const heureDepot = maintenant.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Sauvegarde définitive en jaune clair
+        selectionCourante.forEach(item => {
+            if (!depotsHistorique.includes(item.id)) {
+                depotsHistorique.push(item.id);
+            }
+        });
+        localStorage.setItem('fsgf_depots_tirage', JSON.stringify(depotsHistorique));
+
+        // Génération PDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.text("FACULTÉ DES SCIENCES DE GAFSA", 14, 18);
+
+        doc.setFontSize(12);
+        doc.text("FICHE DE DÉPÔT — SERVICE DES TIRAGES", 14, 26);
+
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text(`Date de dépôt : ${dateDepot}   |   Heure de dépôt : ${heureDepot}`, 14, 38);
+        doc.setFont(undefined, 'bold');
+        doc.text(`Enseignant déposant : ${nomEnseignant}`, 14, 45);
+
+        const lignesTableau = selectionCourante.map(item => [
+            item.niveau,
+            item.filiere,
+            item.matiere,
+            item.creneau,
+            item.date
+        ]);
+
+        doc.autoTable({
+            startY: 52,
+            head: [['Niveau', 'Filière', 'Matière', 'Créneau', 'Date']],
+            body: lignesTableau,
+            theme: 'grid',
+            headStyles: { fillColor: [30, 90, 138] },
+            styles: { fontSize: 9, cellPadding: 3 }
+        });
+
+        const finalY = doc.lastAutoTable.finalY + 18;
+        doc.setFont(undefined, 'normal');
+        doc.text("Signature de l'enseignant :", 14, finalY);
+        doc.text("Cachet & Visa du Service des Tirages :", 120, finalY);
+
+        const nomPropre = nomEnseignant.replace(/[^a-zA-Z0-9À-ÿ_-]+/g, '_');
+        const datePropre = dateDepot.replace(/\//g, '-');
+        doc.save(`Fiche_Depot_${nomPropre}_${datePropre}.pdf`);
+
+        // Réinitialisation du panneau pour le prochain enseignant
+        selectionCourante = [];
+        document.getElementById('nom-enseignant-depot').value = '';
+        document.getElementById('panneau-service-tirages').style.display = 'none';
+    }
+})();
+</script>
+
 </body>
 
 </html>
+
 
