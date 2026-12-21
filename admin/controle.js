@@ -855,8 +855,9 @@ function jourCivilCellule(cellule) {
                const jourISO = jourCivilCellule(cellule);
                 if (!jourISO) return;
 
-                const d = new Date(jourISO + "T00:00:00");
-                if (d.getDay() === 0) {
+                const [y, m, j] = jourISO.split("-").map(Number);
+                const d = new Date(Date.UTC(y, m - 1, j));
+                if (d.getUTCDay() === 0) {
                     erreurs.push({
                         filiereCode: filiere.filiereCode,
                         matiereLibelle: cellule.matiereLibelle,
@@ -1063,6 +1064,7 @@ function jourCivilCellule(cellule) {
         verifierEquilibrageCreneaux: verifierEquilibrageCreneaux,
         verifierLocauxAffectes: verifierLocauxAffectes,
         verifierCreneauxGrille: verifierCreneauxGrille,
+        verifierDatesAutorisees: verifierDatesAutorisees,
         definirGrilles: definirGrilles,
         lireGrilles: lireGrilles,
         outils: {
