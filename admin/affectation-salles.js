@@ -843,7 +843,7 @@ function affecterLocauxFixes(
 
     const LIMITE_RECHERCHE = 10000;
     const LIMITE_APRES_SOLUTION = 800;
-    const LIMITE_MS = 6000;
+    const LIMITE_MS = Number.isFinite(options.limiteMs) ? options.limiteMs : 6000;
     const debutRecherche = performance.now();
 
     let noeudsExplores = 0;
@@ -1293,7 +1293,8 @@ function tenterAffectationAvecDeplacementMatieres(
                         sallesAmphis,
                         effectifs,
                         affectationsPrecedentes,
-                        anneeUniversitaire
+                        anneeUniversitaire,
+                        { limiteMs: 1500 }
                     );
 
                     const affFiliere = nouvelEssai.affectations.find(a => a.filiereCode === codeFiliere);
@@ -1680,7 +1681,11 @@ if (btnGenererAffectations) {
         }
 
         try {
-            const donnees = await window.generationExamens.obtenirDonnees();
+            let donnees = window.generationExamens.obtenirDonnees();
+            if (!donnees.sallesAmphis?.length || !donnees.effectifs?.length) {
+                await window.generationExamens.chargerDonnees();
+                donnees = window.generationExamens.obtenirDonnees();
+            }
             const sallesAmphis = donnees.sallesAmphis || [];
             const effectifs = donnees.effectifs || [];
             catalogueLocauxValide(sallesAmphis);
@@ -2257,9 +2262,9 @@ document.addEventListener("click", async function (evenement) {
 
     function formaterDateCourteFR(cleISO) {
         const [a, m, j] = cleISO.split("-").map(Number);
-        const d = new Date(a, m - 1, j);
+        const d = new Date(Date.UTC(a, m - 1, j));
         const jours = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
-        return jours[d.getDay()] + " " + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a;
+        return jours[d.getUTCDay()] + " " + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a;
     }
 
     function determinerCategorieLocal(salleDoc, code) {
@@ -2731,13 +2736,12 @@ document.addEventListener("click", async function (evenement) {
             .replace(/"/g, "&quot;");
     }
 
-    function formaterDateFR(dateISO) {
+     function formaterDateFR(dateISO) {
         const [a, m, j] = dateISO.split("-").map(Number);
-        const d = new Date(a, m - 1, j);
+        const d = new Date(Date.UTC(a, m - 1, j));
         const jours = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
-        return jours[d.getDay()] + " " + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a;
+        return jours[d.getUTCDay()] + " " + String(j).padStart(2, "0") + "/" + String(m).padStart(2, "0") + "/" + a;
     }
-
     try {
         const snapshot = await getDocs(collection(db, "calendriers"));
 
