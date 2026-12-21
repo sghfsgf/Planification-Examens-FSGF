@@ -1949,3 +1949,278 @@ document.addEventListener("click", function (evenement) {
         }
     });
 })();
+/* =====================================================
+   MODE AJOUT DE MATIÈRE PAR DOUBLE-CLIC SUR LE CALENDRIER
+   (Bouton bleu après Supprimer · Contrôle règles métier · Local + Firestore)
+===================================================== */
+(function installerModeAjoutMatiereDoubleClic() {
+    let modeAjoutActif = false;
+
+    // 1. Style visuel quand le mode ajout est activé (masqué à l'impression)
+    const styleModeAjout = document.createElement("style");
+    styleModeAjout.textContent = `
+        body.mode-ajout-matiere #calendriers-admin .tableau-calendrier td.cellule-calendrier-modifiable:hover {
+            background-color: #dbeafe !important;
+            outline: 2px solid #1d4ed8 !important;
+            cursor: cell !important;
+        }
+        @media print {
+            #btnModeAjouterMatiere {
+                display: none !important;
+            }
+        }
+    `;
+    document.head.appendChild(styleModeAjout);
+
+    function desactiverModeAjout() {
+        modeAjoutActif = false;
+        document.body.classList.remove("mode-ajout-matiere");
+        const btn = document.getElementById("btnModeAjouterMatiere");
+        if (btn) {
+            btn.textContent = "➕ Ajouter une matière";
+            btn.style.background = "#1d4ed8";
+        }
+    }
+
+    // 2. Créer et insérer le bouton bleu juste à droite de "Supprimer une matière"
+    function creerBoutonAjout() {
+        const btnPublier = document.getElementById("btnPublierCalendrierAdmin");
+        const conteneurBoutons = btnPublier?.parentNode;
+        if (!conteneurBoutons || document.getElementById("btnModeAjouterMatiere")) return;
+
+        const btnSupprimer = document.getElementById("btnModeSupprimerMatiere");
+        const boutonImprimer =
+            document.getElementById("btnImprimerCalendrierAdmin") ||
+            Array.from(conteneurBoutons.querySelectorAll("button")).find(b =>
+                b.textContent.includes("Imprimer")
+            );
+
+        const cibleInsertion = btnSupprimer || boutonImprimer || btnPublier;
+
+        const btn = document.createElement("button");
+        btn.id = "btnModeAjouterMatiere";
+        btn.type = "button";
+        btn.textContent = "➕ Ajouter une matière";
+        btn.style.cssText = "margin-left:8px; background:#1d4ed8; color:#ffffff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:600;";
+        cibleInsertion.parentNode.insertBefore(btn, cibleInsertion.nextSibling);
+
+        // Si l'utilisateur clique sur "Supprimer une matière", quitter le mode ajout
+        if (btnSupprimer) {
+            btnSupprimer.addEventListener("click", function () {
+                if (modeAjoutActif) desactiverModeAjout();
+            });
+        }
+
+        btn.addEventListener("click", function () {
+            if (!window.planningCalendrierAdmin) {
+                alert("⚠️ Veuillez d'abord afficher un calendrier avant d'activer l'ajout.");
+                return;
+            }
+
+            // Si le mode suppression était actif, on le désactive proprement
+            if (document.body.classList.contains("mode-suppression-matiere")) {
+                document.getElementById("btnModeSupprimerMatiere")?.click();
+            }
+
+            modeAjoutActif = !modeAjoutActif;
+            document.body.classList.toggle("mode-ajout-matiere", modeAjoutActif);
+
+            if (modeAjoutActif) {
+                btn.textContent = "✖ Quitter le mode ajout";
+                btn.style.background = "#0f766e";
+                retourCalendrier("➕ Mode ajout actif : DOUBLE-CLIQUEZ sur une case VIDE du tableau pour ajouter une matière.");
+            } else {
+                desactiverModeAjout();
+                retourCalendrier("Mode ajout désactivé.");
+            }
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", creerBoutonAjout);
+    } else {
+        creerBoutonAjout();
+    }
+
+    // 3. Écouter le DOUBLE-CLIC sur une cellule vide du calendrier
+    document.addEventListener("dblclick", async function (evenement) {
+        if (!modeAjoutActif) return;
+
+        const td = evenement.target.closest("#calendriers-admin .tableau-calendrier td.cellule-calendrier-modifiable");
+        if (!td) return;
+
+        evenement.preventDefault();
+        evenement.stopPropagation();
+
+        const planning = window.planningCalendrierAdmin;
+        if (!planning || !Array.isArray(planning.filieres)) return;
+
+        const codeFiliere = td.dataset.filiere;
+        const indexCellule = Number(td.dataset.index);
+        const filiere = planning.filieres.find(f => f.filiereCode === codeFiliere);
+        const cellule = filiere?.cellules?.[indexCellule];
+
+        if (!cellule) return;
+
+        if (cellule.estOccupee) {
+            alert("⛔ Cette case contient déjà la matière \"" + cellule.matiereLibelle + "\". Double-cliquez sur une case vide.");
+            return;
+        }
+
+        const saisie = prompt(
+            `➕ Ajouter une matière pour la filière "${codeFiliere}"\nDate : ${cellule.dateAffichage} | Créneau : ${cellule.heureDebutAffichage} - ${cellule.heureFinAffichage}\n\nEntrez le libellé exact de la matière :`
+        );
+
+        if (!saisie || !saisie.trim()) return;
+        const nomMatiere = saisie.trim().replace(/\s+/g, " ");
+
+        // Vérifier que la matière n'existe pas déjà dans cette filière
+        const dejaDansFiliere = (filiere.cellules || []).some(
+            c => c.estOccupee && String(c.matiereLibelle || "").trim().toLowerCase() === nomMatiere.toLowerCase()
+        );
+        if (dejaDansFiliere) {
+            alert(`⛔ La matière "${nomMatiere}" existe déjà dans la filière "${codeFiliere}".`);
+            return;
+        }
+
+        // Vérifier si cette matière existe déjà dans une autre filière du même niveau (matière commune)
+        let placementCommune = null;
+        planning.filieres.forEach(f => {
+            if (f.filiereCode === codeFiliere) return;
+            const cTrouvee = (f.cellules || []).find(
+                c => c.estOccupee && String(c.matiereLibelle || "").trim().toLowerCase() === nomMatiere.toLowerCase()
+            );
+            if (cTrouvee) {
+                placementCommune = {
+                    libelleExact: cTrouvee.matiereLibelle,
+                    dateAffichage: cTrouvee.dateAffichage,
+                    creneauOrdre: cTrouvee.creneauOrdre
+                };
+            }
+        });
+
+        if (placementCommune && (placementCommune.dateAffichage !== cellule.dateAffichage || Number(placementCommune.creneauOrdre) !== Number(cellule.creneauOrdre))) {
+            alert(
+                `⛔ "${placementCommune.libelleExact}" est déjà programmée dans une autre filière du même niveau le ${placementCommune.dateAffichage} (Créneau ${placementCommune.creneauOrdre}).\n\nUne matière commune doit être placée au même jour et au même créneau.`
+            );
+            return;
+        }
+
+        // Vérifier les créneaux consécutifs le même jour
+        const ordreCible = Number(cellule.creneauOrdre);
+        const examenAdjacent = (filiere.cellules || []).some(
+            c => c.estOccupee && c.dateAffichage === cellule.dateAffichage && Math.abs(Number(c.creneauOrdre) - ordreCible) === 1
+        );
+
+        if (examenAdjacent) {
+            const forcer = confirm(
+                `⚠️ Attention : la filière "${codeFiliere}" a déjà un examen dans un créneau consécutif le ${cellule.dateAffichage}.\n\nVoulez-vous ajouter "${nomMatiere}" malgré tout ?`
+            );
+            if (!forcer) return;
+        }
+
+        const libelleFinal = placementCommune ? placementCommune.libelleExact : nomMatiere;
+        const estCommune = Boolean(placementCommune);
+
+        try {
+            const semestreActuel = document.getElementById("semestreCalendrierAdmin")?.value || "";
+            const regimeActuel = document.getElementById("regimeCalendrierAdmin")?.value || "";
+
+            // 4. Mettre à jour la cellule et les listes de matières du planning
+            cellule.estOccupee = true;
+            cellule.estCommune = estCommune;
+            cellule.matiereLibelle = libelleFinal;
+            cellule.regimeCode = regimeActuel;
+            cellule.semestreCode = semestreActuel;
+            cellule.filiereCode = codeFiliere;
+
+            if (estCommune) {
+                // Basculer les autres occurrences en estCommune = true et mettre à jour matieresCommunes
+                planning.filieres.forEach(f => {
+                    (f.cellules || []).forEach(c => {
+                        if (c.estOccupee && c.matiereLibelle === libelleFinal) {
+                            c.estCommune = true;
+                        }
+                    });
+                });
+                if (Array.isArray(planning.matieresSpecifiques)) {
+                    planning.matieresSpecifiques = planning.matieresSpecifiques.filter(
+                        m => m.matiereLibelle !== libelleFinal
+                    );
+                }
+                if (Array.isArray(planning.matieresCommunes)) {
+                    let mc = planning.matieresCommunes.find(m => m.matiereLibelle === libelleFinal);
+                    if (!mc) {
+                        const filieresConcern = planning.filieres
+                            .filter(f => (f.cellules || []).some(c => c.estOccupee && c.matiereLibelle === libelleFinal))
+                            .map(f => f.filiereCode);
+                        planning.matieresCommunes.push({
+                            matiereLibelle: libelleFinal,
+                            filieres: filieresConcern,
+                            regimeCode: regimeActuel,
+                            semestreCode: semestreActuel
+                        });
+                    } else if (!mc.filieres.includes(codeFiliere)) {
+                        mc.filieres.push(codeFiliere);
+                    }
+                }
+            } else {
+                if (Array.isArray(planning.matieresSpecifiques)) {
+planning.matieresSpecifiques.push({
+matiereLibelle: libelleFinal,
+filiereCode: codeFiliere,
+regimeCode: regimeActuel,
+semestreCode: semestreActuel
+});
+}
+}
+// 5. Enregistrer en local
+const api = window.generationExamens;
+const resSauvegarde = await api.enregistrerCalendrier(clonerPlanning(planning));
+// 6. Synchroniser avec Firestore (calendriers + collection matieres)
+const { getFirestore, doc, updateDoc, collection, addDoc } = await import(
+"gstatic.com"
+);
+const { app } = await import("../firebase-config.js");
+const db = getFirestore(app);
+if (resSauvegarde?.id) {
+const cache = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
+const etaitPublie = etatCalendrier.published || cache[resSauvegarde.id]?.statut === "publie";
+if (etaitPublie) {
+await api.publierCalendrier(resSauvegarde.id);
+etatCalendrier.published = true;
+}
+const planningPropre = JSON.parse(JSON.stringify(planning));
+await updateDoc(doc(db, "calendriers", resSauvegarde.id), {
+planning: planningPropre,
+modifieLe: new Date().toISOString()
+});
+etatCalendrier.savedId = resSauvegarde.id;
+etatCalendrier.fingerprint = empreintePlanning();
+etatCalendrier.dirty = false;
+}
+// Ajouter la matière dans Firestore "matieres" et en mémoire
+const nouvelleMatiereDoc = {
+niveauCode: planning.niveauCode,
+filiereCode: codeFiliere,
+matiereLibelle: libelleFinal,
+regimeCode: regimeActuel,
+semestreCode: semestreActuel
+};
+await addDoc(collection(db, "matieres"), nouvelleMatiereDoc);
+const donneesMoteur = api.obtenirDonnees?.();
+if (donneesMoteur && Array.isArray(donneesMoteur.matieres)) {
+donneesMoteur.matieres.push(nouvelleMatiereDoc);
+}
+// 7. Rafraîchir l'affichage du tableau
+window.planningCalendrierAdmin = planning;
+afficherPlanning(planning);
+actualiserActionsCalendrier();
+retourCalendrier(✅ Matière "${libelleFinal}" ajoutée à ${codeFiliere} et synchronisée (local + Firestore).);
+} catch (erreur) {
+console.error("❌ Erreur lors de l'ajout de la matière :", erreur);
+alert("❌ Erreur lors de l'ajout : " + erreur.message);
+}
+});
+})();
+
