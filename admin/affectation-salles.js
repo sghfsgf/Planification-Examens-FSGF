@@ -1281,9 +1281,9 @@ function tenterAffectationAvecDeplacementMatieres(
         return { resultat: resultatInitial, deplacements: [] };
     }
 
-    const deplacementsEffectues = [];
+     const deplacementsEffectues = [];
     let meilleurResultat = resultatInitial;
-    const paliersEcart =; // Assouplissement progressif de l'équilibrage si besoin
+    const paliersEcart = new Array(2, 3, 4, 5, 6);
 
     for (const seuilEcartMax of paliersEcart) {
         const filieresRestantes = (meilleurResultat.affectations || [])
@@ -1384,10 +1384,11 @@ function tenterAffectationAvecDeplacementMatieres(
             }
         }
     }
-       // Double filet de sécurité anti-blocage :
+    // Double filet de sécurité anti-blocage :
     // Palier 1 : autoriser les salles de 24 à < 10 étudiants (amphis toujours >= 10/24)
     // Palier 2 : si toutes les salles de 24 sont saturées, autoriser un amphi disponible pour 0 blocage
-    for (const niveauSecours of) {
+    for (const niveauSecours of new Array(1, 2)) {
+
         if (!(meilleurResultat.affectations || []).some(a => !a.succes)) break;
 
         const essaiSecours = affecterLocauxFixes(
