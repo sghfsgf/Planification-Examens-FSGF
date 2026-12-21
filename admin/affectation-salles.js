@@ -554,8 +554,10 @@ function rechercherMeilleureCombinaisonLocaux(
         });
     }
 
-     const PART_MIN = 10;
-    const partMinEffective = options.autoriserSousSeuil ? 1 : Math.min(PART_MIN, eff);
+        const PART_MIN = 10;
+    const SEUIL_MIN_TAUX = 10 / 24; // 41,67% minimum (salles et amphis)
+    const niveauSecours = Number(options.niveauSecours || (options.autoriserSousSeuil ? 1 : 0));
+    const partMinEffective = 1; // Permet aux petits groupes (< 10) de cohabiter dans une salle de 24
     const plafondLocaux = eff >= 100 ? 5 : 3;
     const maxLocauxAutorises = Math.min(plafondLocaux, Math.max(1, Math.ceil(eff / 24)));
 
@@ -575,12 +577,17 @@ function rechercherMeilleureCombinaisonLocaux(
     function evaluerQualiteLocal(local, totalDansCeLocal) {
         const taux = totalDansCeLocal / local.nominale;
         const estAmphi = local.nominale > 24;
-        const seuilMin = estAmphi ? 0.58 : 0.42; // 58% en amphi, 42% (10/24) en salle
 
-        if (taux > 1.0) return 0;      // Surcharge interdite
-        if (taux >= 0.85) return 3;    // Optimal (>= 85%)
-        if (taux >= seuilMin) return 2; // Acceptable (42%-85% salle, 58%-85% amphi) — laissé en dernier
-        return 1;                      // Sous-seuil (< 42% salle ou < 58% amphi — dernier recours)
+        if (taux > 1.0) return 0; // Surcharge interdite
+
+        // Amphi (< 10/24) : interdit sauf au niveau de secours ultime (niveauSecours >= 2)
+        if (estAmphi && taux < SEUIL_MIN_TAUX - 1e-9 && niveauSecours < 2) {
+            return 0;
+        }
+
+        if (taux >= 0.85) return 3;                      // Optimal (>= 85%)
+        if (taux >= SEUIL_MIN_TAUX - 1e-9) return 2;     // Conforme (>= 41,67% / >= 10 ét. en salle 24)
+        return 1;                                        // Sous-seuil (< 10 ét. en salle ou < 41,67% en amphi)
     }
 
     function construire(groupe) {
@@ -598,14 +605,18 @@ function rechercherMeilleureCombinaisonLocaux(
 
             if (palier === 0) return null;
 
-            // Tant que le dernier recours n'est pas activé : rejeter < 42% en salle et < 58% en amphi
-            if (!options.autoriserSousSeuil && palier < 2) {
+            // Amphi : une filière seule ne peut pas occuper < 10/24 sauf au secours ultime (niveauSecours >= 2)
+            if (local.nominale > 24 && (ajout / local.nominale) < SEUIL_MIN_TAUX - 1e-9 && niveauSecours < 2) {
                 return null;
             }
 
-            // En dernier recours : autoriser < 42% uniquement en salle (jamais d'amphi < 58%)
-            if (options.autoriserSousSeuil && local.nominale > 24 && palier < 2) {
-                return null;
+            // Salle de 24 : si total < 10 étudiants, autoriser en passe normale uniquement s'il y a cohabitation possible
+            if (local.nominale <= 24 && palier < 2 && niveauSecours === 0) {
+                const dejaEntame = local.utilise > 0;
+                const autresPetitsRestants = options.petitesFilieresRestantes > 0;
+                if (!dejaEntame && !autresPetitsRestants) {
+                    return null;
+                }
             }
 
             if (palier < palierMinGroupe) {
@@ -973,13 +984,37 @@ function affecterLocauxFixes(
             meilleurScorePartiel = score;
         }
 
-        // 2. Une solution complète est prioritaire.
+          // 2. Une solution complète est prioritaire.
         if (
             solution.size !== donneesValides.length ||
             score.nombreAffecte !== donneesValides.length
         ) {
             return;
         }
+
+        // En mode strict (niveauSecours === 0), vérifier créneau par créneau que chaque salle de 24
+        // utilisée accueille au moins 10 étudiants présents ensemble (cohabitation réelle)
+        const niveauSecoursActuel = Number(options.niveauSecours || (options.autoriserSousSeuil ? 1 : 0));
+        if (niveauSecoursActuel === 0) {
+            const chargeParCreneauSalle = new Map();
+            Array.from(solution.values()).forEach(a => {
+                if (!a.succes || !Array.isArray(a.repartitionLocaux)) return;
+                clesExamens(a.filiere).forEach(cleCr => {
+                    a.repartitionLocaux.forEach(r => {
+                        const k = r.codeLocal + "|" + cleCr;
+                        chargeParCreneauSalle.set(k, (chargeParCreneauSalle.get(k) || 0) + Number(r.effectif));
+                    });
+                });
+            });
+            for (const [k, totalPresent] of chargeParCreneauSalle.entries()) {
+                const codeLoc = k.split("|")[0];
+                const locObj = sallesAmphis.find(s => s.code === codeLoc);
+                if (locObj && Number(locObj.capacite) <= 24 && totalPresent < 10) {
+                    return; // Rejeter tant qu'au moins un créneau de la salle reste < 10 étudiants
+                }
+            }
+        }
+
 
         const meilleure =
             !meilleurScoreComplet ||
@@ -1028,11 +1063,14 @@ function affecterLocauxFixes(
         if (filieresRestantes.length === 0) return;
 
         const affectationsReussies = Array.from(affectationsCourantes.values()).filter(a => a.succes);
+        const nbPetitesRestantes = filieresRestantes.filter(d => d.valide && d.effectif < 10).length;
+        const niveauSecoursActuel = Number(options.niveauSecours || (options.autoriserSousSeuil ? 1 : 0));
 
         const possibilites = filieresRestantes.map(function (donnee) {
             if (!donnee.valide) {
                 return { donnee, combinaisons: [], message: donnee.message };
             }
+            const petitesAutres = donnee.effectif < 10 ? nbPetitesRestantes - 1 : nbPetitesRestantes;
             const resultatRecherche = rechercherMeilleureCombinaisonLocaux(
                 donnee.filiere,
                 donnee.effectif,
@@ -1040,8 +1078,13 @@ function affecterLocauxFixes(
                 null,
                 affectationsReussies,
                 affectationsPrecedentes,
-                { dejaValide: true, autoriserSousSeuil: options.autoriserSousSeuil === true }
+                {
+                    dejaValide: true,
+                    niveauSecours: niveauSecoursActuel,
+                    petitesFilieresRestantes: petitesAutres
+                }
             );
+
             const combinaisons = Array.isArray(resultatRecherche.combinaisons)
                 ? resultatRecherche.combinaisons
                 : (resultatRecherche.succes
@@ -1240,8 +1283,7 @@ function tenterAffectationAvecDeplacementMatieres(
 
     const deplacementsEffectues = [];
     let meilleurResultat = resultatInitial;
-    const paliersEcart = new Array(2, 3, 4);
-
+    const paliersEcart =; // Assouplissement progressif de l'équilibrage si besoin
 
     for (const seuilEcartMax of paliersEcart) {
         const filieresRestantes = (meilleurResultat.affectations || [])
@@ -1254,6 +1296,7 @@ function tenterAffectationAvecDeplacementMatieres(
             const filiere = planning.filieres.find(f => f.filiereCode === codeFiliere);
             if (!filiere) continue;
 
+            // Ne jamais déplacer les matières communes (estCommune !== true)
             const cellulesSources = filiere.cellules.filter(
                 c => c.estOccupee === true && c.estCommune !== true
             );
@@ -1267,13 +1310,30 @@ function tenterAffectationAvecDeplacementMatieres(
                     c => !c.estOccupee && celluleRespecteContraintesDeplacement(filiere, c)
                 );
 
+                // Repérer les créneaux des autres petites filières du même niveau pour fusionner dans une salle de 24
+                const creneauxPetitsMemeNiveau = new Set();
+                (planning.filieres || []).forEach(autreF => {
+                    if (autreF.filiereCode === codeFiliere) return;
+                    try {
+                        const effAutre = lireEffectifStrict(effectifs, anneeUniversitaire, planning.niveauCode, autreF.filiereCode);
+                        if (effAutre < 15) {
+                            clesExamens(autreF).forEach(k => creneauxPetitsMemeNiveau.add(k));
+                        }
+                    } catch (_) { /* ignore */ }
+                });
+
                 cellulesCibles.sort(function (a, b) {
                     const cleA = cleCreneauAffectation(a);
                     const cleB = cleCreneauAffectation(b);
+                    const cohabA = creneauxPetitsMemeNiveau.has(cleA) ? 0 : 1;
+                    const cohabB = creneauxPetitsMemeNiveau.has(cleB) ? 0 : 1;
+                    if (cohabA !== cohabB) return cohabA - cohabB;
+
                     const occA = affectationsPrecedentes.filter(x => infosExamens(x.filiere).ensemble.has(cleA)).length;
                     const occB = affectationsPrecedentes.filter(x => infosExamens(x.filiere).ensemble.has(cleB)).length;
                     return occA - occB;
                 });
+
                 for (const cible of cellulesCibles) {
                     const libelleMatiere = source.matiereLibelle;
                     const ancienneDate = source.dateAffichage + " (Créneau " + source.creneauOrdre + ")";
@@ -1324,16 +1384,19 @@ function tenterAffectationAvecDeplacementMatieres(
             }
         }
     }
-    // Filet de sécurité anti-blocage : si une filière reste non affectée (ex: 6 étudiants < 42%),
-    // autoriser son affectation en salle (< 42%) en dernier recours.
-    if ((meilleurResultat.affectations || []).some(a => !a.succes)) {
+       // Double filet de sécurité anti-blocage :
+    // Palier 1 : autoriser les salles de 24 à < 10 étudiants (amphis toujours >= 10/24)
+    // Palier 2 : si toutes les salles de 24 sont saturées, autoriser un amphi disponible pour 0 blocage
+    for (const niveauSecours of) {
+        if (!(meilleurResultat.affectations || []).some(a => !a.succes)) break;
+
         const essaiSecours = affecterLocauxFixes(
             planning,
             sallesAmphis,
             effectifs,
             affectationsPrecedentes,
             anneeUniversitaire,
-            { autoriserSousSeuil: true }
+            { niveauSecours }
         );
         const nbAvant = meilleurResultat.affectations.filter(a => a.succes).length;
         const nbSecours = essaiSecours.affectations.filter(a => a.succes).length;
