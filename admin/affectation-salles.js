@@ -865,9 +865,9 @@ function affecterLocauxFixes(
 
     const donneesValides = donneesFilieres.filter(d => d.valide);
 
-    const LIMITE_RECHERCHE = 10000;
-    const LIMITE_APRES_SOLUTION = 800;
-    const LIMITE_MS = Number.isFinite(options.limiteMs) ? options.limiteMs : 6000;
+     const LIMITE_RECHERCHE = Number.isFinite(options.limiteNoeuds) ? options.limiteNoeuds : 2000;
+    const LIMITE_APRES_SOLUTION = 300;
+    const LIMITE_MS = Number.isFinite(options.limiteMs) ? options.limiteMs : 1500;
     const debutRecherche = performance.now();
 
     let noeudsExplores = 0;
@@ -1335,7 +1335,7 @@ function tenterAffectationAvecDeplacementMatieres(
                     } catch (_) { /* ignore */ }
                 });
 
-                cellulesCibles.sort(function (a, b) {
+                    cellulesCibles.sort(function (a, b) {
                     const cleA = cleCreneauAffectation(a);
                     const cleB = cleCreneauAffectation(b);
                     const cohabA = creneauxPetitsMemeNiveau.has(cleA) ? 0 : 1;
@@ -1347,7 +1347,11 @@ function tenterAffectationAvecDeplacementMatieres(
                     return occA - occB;
                 });
 
-                for (const cible of cellulesCibles) {
+                // Tester uniquement les 6 meilleurs créneaux candidats pour éviter de figer le navigateur
+                const meilleuresCibles = cellulesCibles.slice(0, 6);
+
+                for (const cible of meilleuresCibles) {
+
                     const libelleMatiere = source.matiereLibelle;
                     const ancienneDate = source.dateAffichage + " (Créneau " + source.creneauOrdre + ")";
                     const nouvelleDate = cible.dateAffichage + " (Créneau " + cible.creneauOrdre + ")";
@@ -1370,7 +1374,7 @@ function tenterAffectationAvecDeplacementMatieres(
                         effectifs,
                         affectationsPrecedentes,
                         anneeUniversitaire,
-                        { limiteMs: 1500 }
+                    { limiteMs: 250, limiteNoeuds: 600 }
                     );
 
                     const affFiliere = nouvelEssai.affectations.find(a => a.filiereCode === codeFiliere);
