@@ -18,6 +18,11 @@ import {
 // =================================================
 
 const db = getFirestore(app);
+const TAUX_MAX_TOLERE = 1.125; // Tolérance +12,5 % (ex: 24 pl. -> 27 ét. max)
+
+function capaciteMaxAutorisee(capacite) {
+    return Math.floor(Number(capacite) * TAUX_MAX_TOLERE);
+}
 
 console.log("✓ affectation-salles.js chargé.");
 console.log("✓ Firestore initialisé pour l'affectation des salles.");
@@ -165,7 +170,8 @@ function repartitionValidee(filiere, locaux, effectif, salles) {
         vus.add(a.codeLocal);
         if (typeof a.effectif === "boolean" || !Number.isInteger(a.effectif) || a.effectif <= 0) throw new Error("Effectif par local invalide.");
         const s = salles.find(s => s.code === a.codeLocal);
-        if (!s || a.effectif > Number(s.capacite)) throw new Error("Répartition supérieure à la capacité du local.");
+        if (!s || a.effectif > capaciteMaxAutorisee(s.capacite)) throw new Error("Répartition supérieure à la capacité tolérée du local.");
+
         total += a.effectif;
     });
     if (total !== effectif) throw new Error("Somme de la répartition différente de l'effectif annuel.");
@@ -195,9 +201,10 @@ function clesExamens(filiere) {
     return infosExamens(filiere).liste;
 }
 
-function capaciteRestanteLocal(filiere, code, salles, affectations) {
-    const capacite = Number(salles.find(s => s.code === code).capacite);
+    function capaciteRestanteLocal(filiere, code, salles, affectations) {
+    const capacite = capaciteMaxAutorisee(salles.find(s => s.code === code).capacite);
     let restant = capacite;
+
     for (const cle of clesExamens(filiere)) {
         let utilise = 0;
         for (const a of affectations) {
@@ -275,8 +282,8 @@ function verifierAffectationsPartagees(elements, salles, effectifs, reservations
                     if (capacite < effectif) throw new Error("Capacité insuffisante.");
                     repartitionLocaux = locaux.map(c => ({ codeLocal: c, effectif: Number(salles.find(x => x.code === c).capacite) }));
                     reservationPrudente = true;
-                }
-                repartitionLocaux.forEach(r => { if (r.effectif > Number(salles.find(s => s.code === r.codeLocal).capacite)) throw new Error("Capacité insuffisante."); });
+                 }
+                repartitionLocaux.forEach(r => { if (r.effectif > capaciteMaxAutorisee(salles.find(s => s.code === r.codeLocal).capacite)) throw new Error("Capacité insuffisante."); });
                 affectations.push({ calendrierId: e.id, filiere: f, locaux, repartitionLocaux, reservationPrudente });
             } catch (err) { anomalies.push(e.id + " / " + f.filiereCode + " : " + err.message); }
         });
@@ -297,7 +304,7 @@ function verifierAffectationsPartagees(elements, salles, effectifs, reservations
     });
     charges.forEach(c => {
         if (c.selection && (c.niveaux.size !== 1 || c.niveaux.has(undefined))) anomalies.push("Partage entre niveaux différents interdit : " + c.code + " / " + c.cle);
-        if (c.selection && c.total > Number(salles.find(s => s.code === c.code).capacite)) anomalies.push("Capacité cumulée dépassée : " + c.code + " / " + c.cle + " — " + c.total + " étudiants (" + c.filieres.join(", ") + ")");
+        if (c.selection && c.total > capaciteMaxAutorisee(salles.find(s => s.code === c.code).capacite)) anomalies.push("Capacité cumulée dépassée : " + c.code + " / " + c.cle + " — " + c.total + " étudiants (" + c.filieres.join(", ") + ")");
     });
     return anomalies;
 }
@@ -310,7 +317,8 @@ function validerReservationRepartition(prec, salles) {
         if (!a || !prec.locaux.includes(a.codeLocal) || codes.has(a.codeLocal) || !Number.isInteger(a.effectif) || a.effectif <= 0) throw new Error("Répartition de réservation invalide.");
         codes.add(a.codeLocal);
         const local = salles.find(s => s.code === a.codeLocal);
-        if (!local || a.effectif > Number(local.capacite)) throw new Error("Réservation supérieure à la capacité ou local inconnu.");
+        if (!local || a.effectif > capaciteMaxAutorisee(local.capacite)) throw new Error("Réservation supérieure à la capacité tolérée ou local inconnu.");
+
     });
 }
 
@@ -574,21 +582,23 @@ function rechercherMeilleureCombinaisonLocaux(
         .filter(l => l.cap >= partMinEffective)
         .sort((a, b) => b.cap - a.cap || a.code.localeCompare(b.code));
 
-    function evaluerQualiteLocal(local, totalDansCeLocal) {
+        function evaluerQualiteLocal(local, totalDansCeLocal) {
         const taux = totalDansCeLocal / local.nominale;
-        const estAmphi = local.nominale > 24;
+        const maxAutorise = capaciteMaxAutorisee(local.nominale);
 
-        if (taux > 1.0) return 0; // Surcharge interdite
+        if (totalDansCeLocal > maxAutorise) return 0; // Surcharge au-delà de +12,5 % interdite
 
-        // Amphi (< 10/24) : interdit sauf au niveau de secours ultime (niveauSecours >= 2)
-        if (estAmphi && taux < SEUIL_MIN_TAUX - 1e-9 && niveauSecours < 2) {
+        // Amphi (< SEUIL_MIN_TAUX) : interdit sauf au niveau de secours ultime (niveauSecours >= 2)
+        if (local.estAmphi && taux < SEUIL_MIN_TAUX - 1e-9 && niveauSecours < 2) {
             return 0;
         }
 
-        if (taux >= 0.85) return 3;                      // Optimal (>= 85%)
-        if (taux >= SEUIL_MIN_TAUX - 1e-9) return 2;     // Conforme (>= 41,67% / >= 10 ét. en salle 24)
-        return 1;                                        // Sous-seuil (< 10 ét. en salle ou < 41,67% en amphi)
+        if (taux >= 0.85 && taux <= 1.0) return 4;   // Optimal sans dépassement (85 % – 100 %)
+        if (taux > 1.0) return 3;                    // Tolérance +12,5 % (ex: 25-27 ét. en salle 24) — évite un découpage
+        if (taux >= SEUIL_MIN_TAUX - 1e-9) return 2; // Conforme (41,67 % – 84 %)
+        return 1;                                    // Sous-seuil (< 41,67 %)
     }
+
 
     function construire(groupe) {
         const repartition = repartirProportionnellement(eff, groupe);
@@ -2564,11 +2574,16 @@ document.addEventListener("click", async function (evenement) {
                     td.innerHTML = details +
                         "<div style='margin-top:4px;font-size:11px;font-weight:bold;'>" +
                         totalEtudiants + "/" + capacite + " pl. (" + taux + "%)</div>";
-if (totalEtudiants > capacite) {
+if (totalEtudiants > capaciteMaxAutorisee(capacite)) {
     td.style.setProperty("background-color", "#fecaca", "important");
     td.style.setProperty("color", "#7f1d1d", "important");
     td.style.setProperty("border", "2px solid #dc2626", "important");
+} else if (totalEtudiants > capacite) {
+    td.style.setProperty("background-color", "#fed7aa", "important");
+    td.style.setProperty("color", "#9a3412", "important");
+    td.style.setProperty("border", "1px solid #f97316", "important");
 } else if (taux >= 85) {
+
     td.style.setProperty("background-color", "#fef08a", "important");
     td.style.setProperty("color", "#854d0e", "important");
 } else if (taux < 58) {
