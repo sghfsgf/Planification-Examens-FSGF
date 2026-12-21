@@ -21,7 +21,10 @@ const db = getFirestore(app);
 const TAUX_MAX_TOLERE = 1.125; // Tolérance +12,5 % (ex: 24 pl. -> 27 ét. max)
 
 function capaciteMaxAutorisee(capacite) {
-    return Math.floor(Number(capacite) * TAUX_MAX_TOLERE);
+    const cap = Number(capacite);
+    // Tolérance +12,5 % uniquement pour les petites salles (<= 24 places : 24 -> 27)
+    // Les amphis (> 24 places) restent strictement plafonnés à 100 % de leur capacité
+    return cap <= 24 ? Math.floor(cap * TAUX_MAX_TOLERE) : cap;
 }
 
 console.log("✓ affectation-salles.js chargé.");
