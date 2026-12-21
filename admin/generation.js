@@ -268,6 +268,15 @@ async function chargerDonneesGeneration() {
             (performance.now() - debutTotal).toFixed(2), "ms"
         );
 
+        if (window.controleExamens && typeof window.controleExamens.definirGrilles === "function" && donneesGeneration.creneaux.length > 0) {
+            try {
+                window.controleExamens.definirGrilles(donneesGeneration.creneaux);
+                console.log("✓ Grilles de contrôle synchronisées avec Firestore.");
+            } catch (e) {
+                console.warn("⚠️ Impossible de synchroniser les grilles de contrôle :", e.message);
+            }
+        }
+
         return true;
 
     } catch (erreur) {
@@ -3329,30 +3338,12 @@ if (!donneesChargees) {
 // 2. VÉRIFICATION DES DONNÉES CHARGÉES
 // -------------------------------------------------
 
-const verification =
-    verifierDonneesGeneration();
-
+const verification = verifierDonneesGeneration();
 
 if (!verification) {
-
-    console.error(
-        "❌ Les données chargées sont absentes ou insuffisantes."
-    );
-
+    console.error("❌ Les données chargées sont absentes ou insuffisantes.");
     return null;
-
 }
-
-
-    if (!verification) {
-
-        console.error(
-            "❌ Les données locales sont absentes ou insuffisantes."
-        );
-
-        return null;
-
-    }
 
 
     // -------------------------------------------------
@@ -3770,8 +3761,15 @@ definirDonneesLocales: function (donnees) {
         donneesGeneration.sessions = donnees.sessions;
     }
 
-    if (Array.isArray(donnees.creneaux)) {
+   if (Array.isArray(donnees.creneaux)) {
         donneesGeneration.creneaux = donnees.creneaux;
+        if (window.controleExamens && typeof window.controleExamens.definirGrilles === "function" && donnees.creneaux.length > 0) {
+            try {
+                window.controleExamens.definirGrilles(donnees.creneaux);
+            } catch (e) {
+                console.warn("⚠️ Synchronisation grilles locales :", e.message);
+            }
+        }
     }
 
     if (Array.isArray(donnees.sallesAmphis)) {
@@ -4067,9 +4065,13 @@ console.log(
                 // CONTRÔLE GLOBAL DU PLANNING
                 // =================================================
 
-                const resultatControle =
+               const resultatControle =
                     controleExamens.verifierPlanningGlobal(
-                        planning
+                        planning,
+                        {
+                            sessionCode: sessionCode,
+                            matieresNonPlaceesBloquantes: true
+                        }
                     );
 
              console.log(
