@@ -418,19 +418,10 @@ function construireTableauCalendrier(planning) {
             filiere.filiereCode;
 
         // Une cellule vide seulement peut recevoir un local
-        if (
-            celluleAmphis.textContent.trim() === ""
-        ) {
-            celluleAmphis.classList.add(
-                "cellule-amphis-vide"
-            );
+             celluleAmphis.classList.add("cellule-amphis-modifiable");
+        celluleAmphis.title = "Cliquer pour choisir ou modifier le(s) local(aux)";
+        celluleAmphis.style.cursor = "pointer";
 
-            celluleAmphis.title =
-                "Cliquer pour choisir un local";
-
-            celluleAmphis.style.cursor =
-                "pointer";
-        }
 
         ligne.appendChild(
             celluleAmphis
@@ -1069,17 +1060,17 @@ document.addEventListener("click", function (evenement) {
     // AFFECTATION MANUELLE D'UN LOCAL
     // =================================================
 
+       // =================================================
+    // AFFECTATION / MODIFICATION MANUELLE D'UN LOCAL
+    // (avec détection de conflits intra-niveau et inter-niveaux)
+    // =================================================
+
     if (etatCalendrier.busy || !etatCalendrier.selection) return;
     const celluleAmphis = evenement.target.closest(
-        "td.cellule-amphis-vide"
+        "td.cellule-amphis-modifiable"
     );
 
-    if (!celluleAmphis) {
-        return;
-    }
-
-    // Une cellule déjà remplie ne doit pas être modifiée.
-    if (celluleAmphis.textContent.trim() !== "") {
+    if (!celluleAmphis || celluleAmphis.querySelector("select")) {
         return;
     }
 
@@ -1092,94 +1083,225 @@ document.addEventListener("click", function (evenement) {
 
     const donnees = window.generationExamens.obtenirDonnees();
     const salles = donnees && donnees.sallesAmphis;
+    const effectifs = (donnees && donnees.effectifs) || [];
 
     if (!Array.isArray(salles) || salles.length === 0) {
         alert("Aucun local disponible dans les données.");
         return;
     }
 
-    // Créer la liste des locaux.
+    const codeFiliere = celluleAmphis.dataset.filiere;
+    const filiere = planning.filieres.find(f => f.filiereCode === codeFiliere);
+    if (!filiere) return;
+
+    const locauxActuels = Array.isArray(filiere.amphis) ? filiere.amphis.slice() : [];
+    const textePrecedent = celluleAmphis.textContent;
+
     const liste = document.createElement("select");
-    liste.style.maxWidth = "180px";
+    liste.style.maxWidth = "190px";
 
     const optionInitiale = document.createElement("option");
     optionInitiale.value = "";
-    optionInitiale.textContent = "Choisir un local...";
+    optionInitiale.textContent = locauxActuels.length > 0
+        ? "Modifier (" + locauxActuels.join(" || ") + ")..."
+        : "Choisir un local...";
     liste.appendChild(optionInitiale);
 
-    salles.forEach(function (salle) {
+    if (locauxActuels.length > 0) {
+        const optVider = document.createElement("option");
+        optVider.value = "__VIDER__";
+        optVider.textContent = "🗑 Retirer les locaux";
+        liste.appendChild(optVider);
+    }
 
-        if (
-            salle.disponible &&
-            salle.disponible !== "Oui"
-        ) {
-            return;
-        }
+    salles.forEach(function (salle) {
+        if (salle.disponible && salle.disponible !== "Oui") return;
 
         const option = document.createElement("option");
         option.value = salle.code;
-
-        option.textContent =
-            salle.code + " : " +
-            salle.capacite + " places";
-
+        option.textContent = salle.code + " (" + salle.capacite + " pl.)";
         liste.appendChild(option);
+
+        if (locauxActuels.length > 0 && !locauxActuels.includes(salle.code)) {
+            const optAjouter = document.createElement("option");
+            optAjouter.value = "__AJOUTER__" + salle.code;
+            optAjouter.textContent = "+ Ajouter " + salle.code + " (" + salle.capacite + " pl.)";
+            liste.appendChild(optAjouter);
+        }
     });
 
-    // Remplacer temporairement le contenu de la cellule.
     celluleAmphis.textContent = "";
     celluleAmphis.appendChild(liste);
     liste.focus();
 
-    // Empêcher le clic dans la liste de déclencher
-    // le gestionnaire de déplacement des matières.
     liste.addEventListener("click", function (e) {
         e.stopPropagation();
     });
 
-    liste.addEventListener("change", function () {
-
-        if (etatCalendrier.busy || planning !== window.planningCalendrierAdmin || !celluleAmphis.isConnected) return;
-        const codeLocal = liste.value;
-
-        if (!codeLocal) {
-            return;
+    liste.addEventListener("blur", function () {
+        if (celluleAmphis.contains(liste)) {
+            celluleAmphis.textContent = textePrecedent;
         }
-
-        const filiere = planning.filieres.find(
-            function (f) {
-                return f.filiereCode ===
-                    celluleAmphis.dataset.filiere;
-            }
-        );
-
-        if (!filiere) {
-            console.error("❌ Filière introuvable.");
-            afficherPlanning(planning);
-            return;
-        }
-
-        // Enregistrer le code du local dans le planning.
-        filiere.amphis = [codeLocal];
-
-        celluleAmphis.textContent = codeLocal;
-        celluleAmphis.classList.remove("cellule-amphis-vide");
-        celluleAmphis.title = "";
-        celluleAmphis.style.cursor = "";
-
-        window.planningCalendrierAdmin = planning;
-        affectationAmphiManuelleEffectuee = true;
-        invaliderCalendrier();
-
-        console.log(
-            "✅ Local affecté manuellement :",
-            filiere.filiereCode,
-            codeLocal
-        );
     });
 
-});
+    liste.addEventListener("change", function () {
+        if (etatCalendrier.busy || planning !== window.planningCalendrierAdmin || !celluleAmphis.isConnected) return;
+        const choix = liste.value;
+        if (!choix) {
+            celluleAmphis.textContent = textePrecedent;
+            return;
+        }
 
+        let nouveauxLocaux = [];
+        if (choix === "__VIDER__") {
+            nouveauxLocaux = [];
+        } else if (choix.startsWith("__AJOUTER__")) {
+            const codeAjoute = choix.replace("__AJOUTER__", "");
+            nouveauxLocaux = [...locauxActuels, codeAjoute];
+        } else {
+            nouveauxLocaux = [choix];
+        }
+
+        const sessionObj = window.generationExamens.obtenirSession?.(planning.sessionCode);
+        const annee = String(sessionObj?.anneeUniversitaire || "").trim();
+
+        function trouverEffectifFiliere(niv, fil) {
+            const ligneEff = effectifs.find(e =>
+                String(e.anneeUniversitaire ?? "").trim() === annee &&
+                String(e.niveauCode ?? "").trim().toUpperCase() === String(niv).trim().toUpperCase() &&
+                String(e.filiereCode ?? "").trim().toUpperCase() === String(fil).trim().toUpperCase()
+            );
+            return Number(ligneEff?.effectif) || 0;
+        }
+
+        const effTotal = trouverEffectifFiliere(planning.niveauCode, codeFiliere);
+
+        // 1. Calculer la répartition proportionnelle
+        let nouvelleRepartition = null;
+        if (nouveauxLocaux.length > 0 && effTotal > 0) {
+            const locauxInfos = nouveauxLocaux.map(code => {
+                const s = salles.find(x => x.code === code);
+                return { code, cap: Number(s?.capacite) || 0 };
+            });
+            const capTotale = locauxInfos.reduce((s, l) => s + l.cap, 0);
+            if (capTotale > 0) {
+                const parts = locauxInfos.map(l => Math.floor(effTotal * l.cap / capTotale));
+                let reste = effTotal - parts.reduce((s, p) => s + p, 0);
+                for (let i = 0; i < locauxInfos.length && reste > 0; i++) {
+                    parts[i]++;
+                    reste--;
+                }
+                nouvelleRepartition = locauxInfos.map((l, i) => ({
+                    codeLocal: l.code,
+                    effectif: parts[i]
+                }));
+            }
+        }
+
+        // 2. Vérifier les conflits sur tous les créneaux occupés par cette filière
+        if (nouveauxLocaux.length > 0) {
+            const alertesConflits = [];
+            const creneauxFiliere = (filiere.cellules || [])
+                .filter(c => c.estOccupee)
+                .map(c => ({
+                    cle: `${c.dateAffichage}|${c.creneauOrdre}`,
+                    libelle: `${c.dateAffichage} (C${c.creneauOrdre})`
+                }));
+
+            // Charger les autres calendriers publiés depuis localStorage (0 lecture Firestore)
+            let cacheLocal = {};
+            try {
+                cacheLocal = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
+            } catch (_) { /* ignore */ }
+
+            const autresPlannings = Object.values(cacheLocal)
+                .filter(doc =>
+                    doc?.planning &&
+                    doc.statut === "publie" &&
+                    String(doc.sessionCode || "").trim() === String(planning.sessionCode || "").trim() &&
+                    (!annee || String(doc.anneeUniversitaire || "").trim() === annee) &&
+                    String(doc.planning.niveauCode || "").trim() !== String(planning.niveauCode || "").trim()
+                )
+                .map(doc => doc.planning);
+
+            nouveauxLocaux.forEach(codeLocal => {
+                const salleObj = salles.find(s => s.code === codeLocal);
+                const capLocal = Number(salleObj?.capacite) || 0;
+                const maPart = nouvelleRepartition?.find(r => r.codeLocal === codeLocal)?.effectif || effTotal;
+
+                if (capLocal > 0 && maPart > capLocal) {
+                    alertesConflits.push(`• Capacité dépassée dans ${codeLocal} : ${maPart} étudiants pour ${capLocal} places.`);
+                }
+
+                creneauxFiliere.forEach(cr => {
+                    // A. Conflits inter-niveaux (interdit par les règles métier)
+                    autresPlannings.forEach(autrePlan => {
+                        (autrePlan.filieres || []).forEach(autreFil => {
+                            if (!Array.isArray(autreFil.amphis) || !autreFil.amphis.includes(codeLocal)) return;
+                            const occupeMemeCreneau = (autreFil.cellules || []).some(
+                                c => c.estOccupee && `${c.dateAffichage}|${c.creneauOrdre}` === cr.cle
+                            );
+                            if (occupeMemeCreneau) {
+                                alertesConflits.push(
+                                    `• Conflit inter-niveaux : ${codeLocal} est déjà occupé par ${autrePlan.niveauCode} (${autreFil.filiereCode}) le ${cr.libelle}.`
+                                );
+                            }
+                        });
+                    });
+
+                    // B. Cohabitation intra-niveau (vérifier le cumul des effectifs)
+                    let cumulMemeNiveau = maPart;
+                    const cohabitants = [];
+                    (planning.filieres || []).forEach(autreFil => {
+                        if (autreFil.filiereCode === codeFiliere) return;
+                        if (!Array.isArray(autreFil.amphis) || !autreFil.amphis.includes(codeLocal)) return;
+                        const occupeMemeCreneau = (autreFil.cellules || []).some(
+                            c => c.estOccupee && `${c.dateAffichage}|${c.creneauOrdre}` === cr.cle
+                        );
+                        if (occupeMemeCreneau) {
+                            const partAutre = autreFil.repartitionLocaux?.find(r => r.codeLocal === codeLocal)?.effectif
+                                || trouverEffectifFiliere(planning.niveauCode, autreFil.filiereCode);
+                            cumulMemeNiveau += partAutre;
+                            cohabitants.push(`${autreFil.filiereCode} (${partAutre} ét.)`);
+                        }
+                    });
+
+                    if (cohabitants.length > 0) {
+                        if (capLocal > 0 && cumulMemeNiveau > capLocal) {
+                            alertesConflits.push(
+                                `• Surcharge en cohabitation dans ${codeLocal} le ${cr.libelle} : ${cumulMemeNiveau}/${capLocal} places (avec ${cohabitants.join(", ")}).`
+                            );
+                        } else {
+                            alertesConflits.push(
+                                `• Info cohabitation dans ${codeLocal} le ${cr.libelle} : partagé avec ${cohabitants.join(", ")} (total ${cumulMemeNiveau}/${capLocal} places).`
+                            );
+                        }
+                    }
+                });
+            });
+const alertesUniques = [...new Set(alertesConflits)];
+if (alertesUniques.length > 0) {
+const continuer = confirm(
+"⚠️ Vérification de disponibilité du local :\n\n" +
+alertesUniques.join("\n") +
+"\n\nVoulez-vous confirmer cette affectation malgré tout ?"
+);
+if (!continuer) {
+celluleAmphis.textContent = textePrecedent;
+retourCalendrier("Modification du local annulée.");
+return;
+}
+}
+}
+// 3. Appliquer la modification
+filiere.amphis = nouveauxLocaux;
+filiere.repartitionLocaux = nouvelleRepartition;
+celluleAmphis.textContent = nouveauxLocaux.length > 0 ? nouveauxLocaux.join(" || ") : "";
+window.planningCalendrierAdmin = planning;
+affectationAmphiManuelleEffectuee = true;
+invaliderCalendrier();
+retourCalendrier(✅ Local mis à jour pour ${codeFiliere}. Cliquez sur "Enregistrer" puis "Publier" pour valider.);
+});
 
 document.addEventListener(
     "click",
