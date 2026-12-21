@@ -2026,7 +2026,12 @@ if (btnGenererAffectations) {
                 return propre;
             }
 
-            if (calendriersAEnregistrer.length > 0) {
+                       if (calendriersAEnregistrer.length > 0) {
+                let cacheLocal = {};
+                try {
+                    cacheLocal = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
+                } catch (_) { /* ignore */ }
+
                 for (const element of calendriersAEnregistrer) {
                     const planningPropre = nettoyerPourFirestore(element.planning);
                     await updateDoc(
@@ -2034,9 +2039,20 @@ if (btnGenererAffectations) {
                         { planning: planningPropre }
                     );
                     calendriersEnregistres++;
-                }
-            }
 
+                    // Synchronisation immédiate du cache local Admin (0 lecture Firestore)
+                    if (cacheLocal[element.id]) {
+                        cacheLocal[element.id].planning = planningPropre;
+                        cacheLocal[element.id].modifieLe = new Date().toISOString();
+                    }
+                }
+
+                try {
+                    localStorage.setItem("calendriersFSGF", JSON.stringify(cacheLocal));
+                } catch (_) { /* ignore */ }
+
+                window.dispatchEvent(new Event("calendriersLocauxMisAJour"));
+            }
 
             const bilan =
                 "Calendriers correspondant aux filtres : " +
