@@ -1293,14 +1293,15 @@ return;
 }
 }
 }
-// 3. Appliquer la modification
-filiere.amphis = nouveauxLocaux;
-filiere.repartitionLocaux = nouvelleRepartition;
-celluleAmphis.textContent = nouveauxLocaux.length > 0 ? nouveauxLocaux.join(" || ") : "";
-window.planningCalendrierAdmin = planning;
-affectationAmphiManuelleEffectuee = true;
-invaliderCalendrier();
-retourCalendrier(✅ Local mis à jour pour ${codeFiliere}. Cliquez sur "Enregistrer" puis "Publier" pour valider.);
+ // 3. Appliquer la modification
+        filiere.amphis = nouveauxLocaux;
+        filiere.repartitionLocaux = nouvelleRepartition;
+        celluleAmphis.textContent = nouveauxLocaux.length > 0 ? nouveauxLocaux.join(" || ") : "";
+        window.planningCalendrierAdmin = planning;
+        affectationAmphiManuelleEffectuee = true;
+        invaliderCalendrier();
+        retourCalendrier(`✅ Local mis à jour pour ${codeFiliere}. Cliquez sur "Enregistrer" puis "Publier" pour valider.`);
+    });
 });
 
 document.addEventListener(
