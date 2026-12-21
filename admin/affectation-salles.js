@@ -1274,17 +1274,20 @@ function tenterAffectationAvecDeplacementMatieres(
                     const occB = affectationsPrecedentes.filter(x => infosExamens(x.filiere).ensemble.has(cleB)).length;
                     return occA - occB;
                 });
-
                 for (const cible of cellulesCibles) {
                     const libelleMatiere = source.matiereLibelle;
                     const ancienneDate = source.dateAffichage + " (Créneau " + source.creneauOrdre + ")";
                     const nouvelleDate = cible.dateAffichage + " (Créneau " + cible.creneauOrdre + ")";
+                    const sauvegardeSource = { ...source };
+                    const sauvegardeCible = { ...cible };
 
                     deplacerMatiereEntreCellules(filiere, source, cible);
 
-                     const ecartApres = calculerEcartEquilibragePlanning(planning);
+                    const ecartApres = calculerEcartEquilibragePlanning(planning);
                     if (ecartApres > seuilEcartMax) {
-                        deplacerMatiereEntreCellules(filiere, cible, source);
+                        Object.assign(source, sauvegardeSource);
+                        Object.assign(cible, sauvegardeCible);
+                        _cacheExamens.delete(filiere);
                         continue;
                     }
 
@@ -1313,7 +1316,9 @@ function tenterAffectationAvecDeplacementMatieres(
                         });
                         break;
                     } else {
-                        deplacerMatiereEntreCellules(filiere, cible, source);
+                        Object.assign(source, sauvegardeSource);
+                        Object.assign(cible, sauvegardeCible);
+                        _cacheExamens.delete(filiere);
                     }
                 }
             }
@@ -2105,8 +2110,13 @@ if (btnGenererAffectations) {
         try {
             const filtres = ["anneeAffectationSalles", "semestreAffectationSalles", "regimeAffectationSalles", "sessionAffectationSalles"].map(id => document.getElementById(id)?.value);
             if (filtres.some(v => !v)) throw new Error("Veuillez sélectionner l'année, le semestre, le régime et la session.");
-            const donnees = await window.generationExamens.obtenirDonnees();
+            let donnees = window.generationExamens.obtenirDonnees();
+            if (!donnees.sallesAmphis?.length || !donnees.effectifs?.length) {
+                await window.generationExamens.chargerDonnees();
+                donnees = window.generationExamens.obtenirDonnees();
+            }
             const salles = donnees.sallesAmphis || [], effectifs = donnees.effectifs || [];
+
             catalogueLocauxValide(salles);
             const resultat = await getDocs(collection(db, "calendriers"));
             const selection = resultat.docs.filter(d => ["anneeUniversitaire", "semestreCode", "regimeCode", "sessionCode"].every((k, i) => String(d.data()[k] ?? "").trim() === filtres[i]));
