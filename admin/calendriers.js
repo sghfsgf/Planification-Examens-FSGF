@@ -2179,7 +2179,7 @@ const api = window.generationExamens;
 const resSauvegarde = await api.enregistrerCalendrier(clonerPlanning(planning));
 // 6. Synchroniser avec Firestore (calendriers + collection matieres)
 const { getFirestore, doc, updateDoc, collection, addDoc } = await import(
-"gstatic.com"
+"https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js"
 );
 const { app } = await import("../firebase-config.js");
 const db = getFirestore(app);
@@ -2216,7 +2216,7 @@ donneesMoteur.matieres.push(nouvelleMatiereDoc);
 window.planningCalendrierAdmin = planning;
 afficherPlanning(planning);
 actualiserActionsCalendrier();
-retourCalendrier(✅ Matière "${libelleFinal}" ajoutée à ${codeFiliere} et synchronisée (local + Firestore).);
+retourCalendrier(`✅ Matière "${libelleFinal}" ajoutée à ${codeFiliere} et synchronisée (local + Firestore).`);
 } catch (erreur) {
 console.error("❌ Erreur lors de l'ajout de la matière :", erreur);
 alert("❌ Erreur lors de l'ajout : " + erreur.message);
