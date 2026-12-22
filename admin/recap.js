@@ -538,46 +538,86 @@ detail: "Filière " + labelFiliere + " — " + setMatieres.size + " matière(s) 
 });
 });
 }
-let nbSallesIdeales = 0;
-let totalSallesEvaluees = 0;
-occupationParSalleCreneau.forEach(bloc => {
-if (bloc.groupes.length > 1) {
-const dureesDistinctes = [...new Set(bloc.groupes.map(g => g.dureeMin).filter(d => d > 0))];
-if (dureesDistinctes.length > 1) {
-const detailsGroupes = bloc.groupes
-.map(g => g.filiere + " (" + g.matiere + " : " + formaterDuree(g.dureeMin) + ")")
-.join(" vs ");
-alertes.push({
-niveau: "BLEU",
-famille: "Qualité Affectation",
-type: "Durées décalées",
-detail: "Cohabitation en salle " + bloc.codeSalle + " le " + bloc.date + " (" + bloc.creneau + ") avec des durées différentes : " + detailsGroupes + "."
-});
-}
-}
-if (bloc.capacite > 0 && bloc.effectifTotal > 0) {
-totalSallesEvaluees++;
-const taux = Math.round((bloc.effectifTotal / bloc.capacite) * 100);
-const listeFil = [...new Set(bloc.groupes.map(g => g.filiere))].join(", ");
-if (taux < 66) {
-alertes.push({
-niveau: "ROUGE",
-famille: "Capacité & Flux",
-type: "Sous-exploitation (< 66 %)",
-detail: "Salle " + bloc.codeSalle + " (" + bloc.date + ", " + bloc.creneau + ") occupée à " + taux + "% (" + bloc.effectifTotal + "/" + bloc.capacite + " places — " + listeFil + "). Regroupement ou salle plus petite conseillé."
-});
-} else if (taux >= 66 && taux < 75) {
-alertes.push({
-niveau: "BLEU",
-famille: "Capacité & Flux",
-type: "Occupation modérée (66 % – 75 %)",
-detail: "Salle " + bloc.codeSalle + " (" + bloc.date + ", " + bloc.creneau + ") occupée à " + taux + "% (" + bloc.effectifTotal + "/" + bloc.capacite + " places — " + listeFil + ")."
-});
-} else if (taux >= 75 && taux <= 90) {
-nbSallesIdeales++;
-}
-}
-});
+    let nbSallesIdeales = 0;
+    let totalSallesEvaluees = 0;
+
+    const sallesParCreneauPourFusion = new Map();
+    occupationParSalleCreneau.forEach(bloc => {
+        const cleC = bloc.date + "||" + bloc.creneau;
+        if (!sallesParCreneauPourFusion.has(cleC)) {
+            sallesParCreneauPourFusion.set(cleC, []);
+        }
+        sallesParCreneauPourFusion.get(cleC).push(bloc);
+    });
+
+    const getPrefixeLocal = code => /^a/i.test(String(code ?? "").trim()) ? "Amphi " : "Salle ";
+
+    occupationParSalleCreneau.forEach(bloc => {
+        const prefixeLocal = getPrefixeLocal(bloc.codeSalle);
+
+        if (bloc.groupes.length > 1) {
+            const dureesDistinctes = [...new Set(bloc.groupes.map(g => g.dureeMin).filter(d => d > 0))];
+            if (dureesDistinctes.length > 1) {
+                const detailsGroupes = bloc.groupes
+                    .map(g => g.filiere + " (" + g.matiere + " : " + formaterDuree(g.dureeMin) + ")")
+                    .join(" vs ");
+                alertes.push({
+                    niveau: "BLEU",
+                    famille: "Qualité Affectation",
+                    type: "Durées décalées",
+                    detail: "Cohabitation en " + prefixeLocal.toLowerCase() + bloc.codeSalle + " le " + bloc.date + " (" + bloc.creneau + ") avec des durées différentes : " + detailsGroupes + "."
+                });
+            }
+        }
+
+        if (bloc.capacite > 0 && bloc.effectifTotal > 0) {
+            totalSallesEvaluees++;
+            const taux = Math.round((bloc.effectifTotal / bloc.capacite) * 100);
+            const listeFil = [...new Set(bloc.groupes.map(g => g.filiere))].join(", ");
+
+            if (taux < 60) {
+                const candidats = (sallesParCreneauPourFusion.get(bloc.date + "||" + bloc.creneau) || [])
+                    .filter(autre =>
+                        autre.codeSalle !== bloc.codeSalle &&
+                        autre.capacite > 0 &&
+                        (autre.effectifTotal + bloc.effectifTotal) <= autre.capacite
+                    )
+                    .sort((a, b) => {
+                        const tauxA = (a.effectifTotal + bloc.effectifTotal) / a.capacite;
+                        const tauxB = (b.effectifTotal + bloc.effectifTotal) / b.capacite;
+                        return tauxB - tauxA;
+                    });
+
+                let conseilAction = "Regroupement ou local plus petit conseillé.";
+                if (candidats.length > 0) {
+                    const meilleur = candidats[0];
+                    const prefAutre = getPrefixeLocal(meilleur.codeSalle);
+                    const filAutre = [...new Set(meilleur.groupes.map(g => g.filiere))].join(", ");
+                    const totalFusion = meilleur.effectifTotal + bloc.effectifTotal;
+                    const tauxFusion = Math.round((totalFusion / meilleur.capacite) * 100);
+
+                    conseilAction = "Suggestion : fusionner avec " + filAutre + " (en " + prefAutre + meilleur.codeSalle + ", " + meilleur.effectifTotal + "/" + meilleur.capacite + " places) → total " + totalFusion + "/" + meilleur.capacite + " places (" + tauxFusion + "%).";
+                }
+
+                alertes.push({
+                    niveau: "ROUGE",
+                    famille: "Capacité & Flux",
+                    type: "Sous-exploitation (< 60 %)",
+                    detail: prefixeLocal + bloc.codeSalle + " (" + bloc.date + ", " + bloc.creneau + ") occupé(e) à " + taux + "% (" + bloc.effectifTotal + "/" + bloc.capacite + " places — " + listeFil + "). " + conseilAction
+                });
+            } else if (taux >= 60 && taux < 75) {
+                alertes.push({
+                    niveau: "BLEU",
+                    famille: "Capacité & Flux",
+                    type: "Occupation modérée (60 % – 75 %)",
+                    detail: prefixeLocal + bloc.codeSalle + " (" + bloc.date + ", " + bloc.creneau + ") occupé(e) à " + taux + "% (" + bloc.effectifTotal + "/" + bloc.capacite + " places — " + listeFil + ")."
+                });
+            } else if (taux >= 75 && taux <= 90) {
+                nbSallesIdeales++;
+            }
+        }
+    });
+
 const comptesLocauxParCreneau = [];
 sallesParCreneau.forEach((setLocaux, cleCreneau) => {
 const [dateTxt, creneauTxt] = cleCreneau.split("||");
