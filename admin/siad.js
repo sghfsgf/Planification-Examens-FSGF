@@ -1427,3 +1427,62 @@ if (sectionSiadObs) {
     });
 }
 
+/* =====================================================
+   MISE À JOUR AUTOMATIQUE DU TITRE "📅 Examens"
+   (Affiche : 📅 Examens : Moyenne par Créneau = XX,XX ; Écart-type = X,XX)
+===================================================== */
+(function installerStatsTitreExamensSIAD() {
+    function actualiserTitreExamens() {
+        const zoneSIAD = document.getElementById("zoneSIAD");
+        if (!zoneSIAD) return;
+
+        // 1. Repérer l'élément titre qui contient "📅 Examens"
+        const titres = zoneSIAD.querySelectorAll("h2, h3, h4, strong, div, p");
+        let elementTitre = null;
+
+        for (const el of titres) {
+            if (el.children.length === 0 && el.textContent.trim().startsWith("📅 Examens")) {
+                elementTitre = el;
+                break;
+            }
+        }
+        if (!elementTitre) return;
+
+        // 2. Trouver le tableau qui suit ce titre et sa ligne "Total par créneau"
+        const tableau = elementTitre.closest("div, section")?.querySelector("table") || zoneSIAD.querySelector("table");
+        if (!tableau) return;
+
+        const lignes = Array.from(tableau.querySelectorAll("tr"));
+        const ligneTotal = lignes.find(tr =>
+            tr.textContent.toLowerCase().includes("total par créneau")
+        );
+        if (!ligneTotal) return;
+
+        const cellules = Array.from(ligneTotal.querySelectorAll("td, th"));
+        const valeursCreneaux = cellules
+            .slice(1, -1)
+            .map(td => Number(td.textContent.trim()))
+            .filter(n => !Number.isNaN(n));
+
+        const totalGeneral = Number(cellules[cellules.length - 1]?.textContent.trim());
+
+        if (valeursCreneaux.length > 0 && !Number.isNaN(totalGeneral)) {
+            const n = valeursCreneaux.length;
+            const moyenneNum = totalGeneral / n;
+            const variance = valeursCreneaux.reduce((acc, x) => acc + Math.pow(x - moyenneNum, 2), 0) / n;
+            const ecartTypeNum = Math.sqrt(variance);
+
+            const moyenneStr = moyenneNum.toFixed(2).replace(".", ",");
+            const ecartTypeStr = ecartTypeNum.toFixed(2).replace(".", ",");
+
+            elementTitre.textContent = `📅 Examens : Moyenne par Créneau = ${moyenneStr} ; Écart-type = ${ecartTypeStr}`;
+        }
+    }
+
+    const cible = document.getElementById("zoneSIAD");
+    if (cible) {
+        const observateur = new MutationObserver(() => actualiserTitreExamens());
+        observateur.observe(cible, { childList: true, subtree: true });
+        actualiserTitreExamens();
+    }
+})();
