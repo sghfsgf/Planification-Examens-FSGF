@@ -1266,12 +1266,32 @@ function afficherSIAD() {
 
     codesInconnusSIAD.clear();
 
-    const donnees = construireDonneesSIAD(calendriers);
+        const donnees = construireDonneesSIAD(calendriers);
+
+    // Calcul de la moyenne et de l'écart-type par créneau pour le volet Examens
+    const totauxParCreneauExamens = donnees.creneaux.map(
+        c => donnees.examens.get(c.cle)?.total || 0
+    );
+    const nbCreneauxExamens = totauxParCreneauExamens.length;
+    const totalGlobalExamens = totauxParCreneauExamens.reduce((acc, v) => acc + v, 0);
+
+    let titreVoletExamens = "📅 Examens";
+    if (nbCreneauxExamens > 0) {
+        const moyenneExamens = totalGlobalExamens / nbCreneauxExamens;
+        const varianceExamens =
+            totauxParCreneauExamens.reduce((acc, v) => acc + Math.pow(v - moyenneExamens, 2), 0) /
+            nbCreneauxExamens;
+        const ecartTypeExamens = Math.sqrt(varianceExamens);
+
+        titreVoletExamens =
+            `📅 Examens : Moyenne par Créneau = ${moyenneExamens.toFixed(2).replace(".", ",")} ; ` +
+            `Écart-type = ${ecartTypeExamens.toFixed(2).replace(".", ",")}`;
+    }
 
     // Le tableau Examens compte les matières programmées,
     // par niveau et par créneau, sans compter les étudiants.
     const tableauExamens = construireTableauSIAD(
-        "📅 Examens",
+        titreVoletExamens,
         donnees.creneaux,
         (cle, niveau) => {
             const ligne = donnees.examens.get(cle);
@@ -1284,6 +1304,7 @@ function afficherSIAD() {
         },
         cle => donnees.examens.get(cle)?.total || 0
     );
+
 
     // Le tableau des locaux compte les locaux distincts
     // dont l'affectation a été retrouvée pour chaque créneau.
