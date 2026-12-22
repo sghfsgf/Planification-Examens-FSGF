@@ -199,35 +199,24 @@
         </div>
 
     </div>
-    <!-- =====================================================
+ 
+<!-- =====================================================
      QR CODE EN BAS À DROITE DE L'ACCUEIL
 ====================================================== -->
 <div style="display: flex; justify-content: flex-end; margin-top: 24px;">
     <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-        <div id="qrcode-accueil-fsgf" style="display: inline-block;"></div>
+        <img 
+            src="https://qrserver.com" 
+            alt="QR Code Planification Examens FSGF" 
+            width="120" 
+            height="120" 
+            style="display: block; margin: 0 auto;"
+        >
         <p style="margin: 8px 0 0; font-size: 12px; font-weight: 600; color: #163A5F;">
             📱 Scannez pour ouvrir sur mobile
         </p>
     </div>
 </div>
-
-<script src="https://cloudflare.com"></script>
-<script>
-    (function () {
-        const conteneur = document.getElementById("qrcode-accueil-fsgf");
-        if (conteneur && typeof QRCode !== "undefined") {
-            new QRCode(conteneur, {
-                text: "https://github.io",
-                width: 110,
-                height: 110,
-                colorDark: "#163A5F",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.H
-            });
-        }
-    })();
-</script>
-
 
 </section>
 
