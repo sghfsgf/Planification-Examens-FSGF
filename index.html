@@ -573,19 +573,15 @@
 
         const top = document.createElement('div');
         top.id = 'bandeau-info-tirage';
+        top.style.cssText = 'display:none; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; height:auto; overflow:visible; white-space:normal;';
         const spanTexteTop = document.createElement('span');
         spanTexteTop.id = 'texte-compteur-tirage';
-        spanTexteTop.innerHTML =
-            '🖨️ MODE TIRAGES : Cliquez sur les matières à déposer (vous pouvez changer de niveau L1/L2/L3 avant de valider) ' +
-            '<span style="display:inline-block; margin-left:8px; padding:3px 10px; background-color:#FFF7ED; color:#C2410C; border:1px solid #FDBA74; border-radius:6px; font-weight:700;">' +
-            'L1 : 0 ; L2 : 0 ; L3 : 0 ; MP : 0 ; MR : 0 sujets déposés' +
-            '</span> ';
+        spanTexteTop.style.cssText = 'white-space:normal; line-height:1.5; flex:1 1 auto;';
         const btnR = document.createElement('button');
         btnR.type = 'button'; btnR.className = 'btn-reset-tirage'; btnR.textContent = '🔄 Réinitialiser (PIN)';
         btnR.onclick = resetAll;
         top.append(spanTexteTop, btnR);
         carte.insertBefore(top, zone);
-
 
         const pan = document.createElement('div');
         pan.id = 'panneau-service-tirages';
