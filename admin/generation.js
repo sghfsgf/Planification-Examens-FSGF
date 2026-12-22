@@ -4330,7 +4330,6 @@ document.addEventListener("click", async function (evenement) {
         }
 
         donneesGeneration.matieres = [];
-                donneesGeneration.matieres = [];
         localStorage.removeItem("fsgf_examens_matieres");
         alert(`✅ Collection 'matieres' vidée avec succès (${docs.length} document(s) supprimé(s)).`);
     } catch (erreur) {
