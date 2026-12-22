@@ -491,50 +491,43 @@ function obtenirFilieresDuNiveau(
     niveauCode
 ) {
 
-    const filieres = [];
-
+    const ordreParFiliere = new Map();
 
     donneesGeneration.matieres.forEach(
-        function (matiere) {
+        function (matiere, index) {
 
             if (
                 matiere.niveauCode !==
                 niveauCode
             ) {
-
                 return;
-
             }
-
 
             const filiere =
                 matiere.filiereCode;
 
-
             if (!filiere) {
-
                 return;
-
             }
 
+            const rang = Number.isFinite(Number(matiere.ordreImport))
+                ? Number(matiere.ordreImport)
+                : index + 1;
 
-            if (!filieres.includes(filiere)) {
-
-                filieres.push(filiere);
-
+            if (!ordreParFiliere.has(filiere) || rang < ordreParFiliere.get(filiere)) {
+                ordreParFiliere.set(filiere, rang);
             }
 
         }
     );
 
-
-    filieres.sort();
-
-
-    return filieres;
+    return Array.from(ordreParFiliere.keys()).sort(
+        function (a, b) {
+            return ordreParFiliere.get(a) - ordreParFiliere.get(b);
+        }
+    );
 
 }
-
 
 // =====================================================
 // OBTENIR LES MATIÈRES D'UNE FILIÈRE
