@@ -766,7 +766,7 @@
             btnDel.title = "Supprimer ce dépôt et retirer la couleur jaune";
             btnDel.style.cssText = 'padding:3px 7px; font-size:12px; cursor:pointer; border:1px solid #fecaca; border-radius:4px; background:#fee2e2; color:#b91c1c;';
             btnDel.onclick = () => {
-if (!confirm(Supprimer le dépôt de "${x.ens}" (${x.niv} - ${x.mat}) et libérer la case jaune ?)) return;
+if (!confirm('Supprimer le dépôt de "' + x.ens + '" (' + x.niv + ' - ' + x.mat + ') et libérer la case jaune ?')) return;
 const supprime = reg.splice(idx, 1)[0];
 if (supprime && supprime.id) {
 const encorePresent = reg.some(r => r.id === supprime.id);
