@@ -346,6 +346,61 @@ body {
 }
 
 
+/* Bouton Export Excel (Vert) */
+#calendriers .actions button[id*="Excel"],
+#calendriers .actions button[id*="excel"],
+#btnExporterExcel,
+#btnExporterCalendrierExcel {
+    background: var(--vert-clair);
+    color: var(--vert);
+    border-color: #a3cfbb;
+}
+
+#calendriers .actions button[id*="Excel"]:hover,
+#calendriers .actions button[id*="excel"]:hover,
+#btnExporterExcel:hover,
+#btnExporterCalendrierExcel:hover {
+    background: var(--vert);
+    color: var(--blanc);
+    border-color: var(--vert);
+}
+
+/* Bouton Export PDF (Rouge) */
+#calendriers .actions button[id*="PDF"],
+#calendriers .actions button[id*="pdf"],
+#btnExporterPDF,
+#btnExporterCalendrierPDF {
+    background: var(--rouge-clair);
+    color: var(--rouge);
+    border-color: #f1aeb5;
+}
+
+#calendriers .actions button[id*="PDF"]:hover,
+#calendriers .actions button[id*="pdf"]:hover,
+#btnExporterPDF:hover,
+#btnExporterCalendrierPDF:hover {
+    background: var(--rouge);
+    color: var(--blanc);
+    border-color: var(--rouge);
+}
+
+/* Bouton Imprimer (Bleu institutionnel) */
+#calendriers #btnImprimerCalendrier,
+#calendriers .actions button[id*="Imprimer"],
+#btnImprimer {
+    background: var(--bleu-clair);
+    color: var(--bleu-principal);
+    border-color: var(--bleu-bordure);
+}
+
+#calendriers #btnImprimerCalendrier:hover,
+#calendriers .actions button[id*="Imprimer"]:hover,
+#btnImprimer:hover {
+    background: var(--bleu-principal);
+    color: var(--blanc);
+    border-color: var(--bleu-principal);
+}
+
 /* =========================================================
    10. TABLEAUX
 ========================================================= */
@@ -1352,8 +1407,8 @@ select:focus-visible {
 @page {
     size: A3 landscape;
     margin: 8mm;
-   }
-/* 2. Règle dédiée UNIQUEMENT à la vue par cartes (Ctrl + P quand "Format Grille" est affiché) */
+}
+
 @page page-cartes {
     size: A4 portrait;
     margin: 10mm 10mm 18mm 10mm;
@@ -1366,9 +1421,23 @@ select:focus-visible {
     }
 }
 
+/* Couleurs de repérage à l'écran (sans réduire la taille de police) */
+#tableauCalendrier th:first-child,
+#tableauCalendrier td:first-child,
+#tableauCalendrier thead th:nth-child(2),
+#tableauCalendrier thead tr:first-child th {
+    background-color: rgb(252, 228, 214) !important;
+    color: #000000 !important;
+}
+
+#tableauCalendrier thead tr:nth-child(2) th {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+}
+
 @media print {
 
-    /* ----- Masquer tout ce qui n'est pas le calendrier ----- */
+    /* Masquer tout ce qui n'est pas le calendrier */
     .menu-principal,
     .pied-page,
     .entete,
@@ -1440,6 +1509,8 @@ select:focus-visible {
         border: none !important;
         border-bottom: 1px solid #000000 !important;
         background: transparent !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
     }
 
     /* Conteneur tableau */
@@ -1458,6 +1529,7 @@ select:focus-visible {
         max-width: 100% !important;
         min-width: 0 !important;
         border-collapse: collapse !important;
+        border: 1px solid #000000 !important;
         table-layout: fixed !important;
         page-break-inside: auto;
         break-inside: auto;
@@ -1466,7 +1538,6 @@ select:focus-visible {
         print-color-adjust: exact !important;
     }
 
-    /* Répéter les en-têtes sur chaque page PDF */
     #calendriers #tableauCalendrier thead {
         display: table-header-group !important;
     }
@@ -1475,7 +1546,6 @@ select:focus-visible {
         display: table-row-group !important;
     }
 
-    /* Ne pas couper une ligne de filière au milieu */
     #calendriers #tableauCalendrier tr {
         page-break-inside: avoid !important;
         break-inside: avoid !important;
@@ -1502,12 +1572,14 @@ select:focus-visible {
         print-color-adjust: exact !important;
     }
 
-    /* Largeurs : FILIÈRE + AMPHIS un peu plus larges, créneaux égaux */
+    /* Largeurs : FILIÈRE + AMPHIS */
     #calendriers #tableauCalendrier th:first-child,
     #calendriers #tableauCalendrier td:first-child {
         width: 9% !important;
-        font-size: 7.5pt !important;
+        font-size: 7pt !important;
         font-weight: 700 !important;
+        line-height: 1 !important;
+        padding: 2px !important;
         background-color: rgb(252, 228, 214) !important;
     }
 
@@ -1523,11 +1595,13 @@ select:focus-visible {
     #calendriers #tableauCalendrier thead th {
         font-size: 7pt !important;
         font-weight: 700 !important;
+        line-height: 1 !important;
+        padding: 2px !important;
         background-color: rgb(252, 228, 214) !important;
         color: #000000 !important;
     }
 
-    /* Ligne des horaires : fond blanc pour distinguer */
+    /* Ligne des horaires : fond blanc */
     #calendriers #tableauCalendrier thead tr:nth-child(2) th {
         background-color: #ffffff !important;
         font-size: 6.5pt !important;
@@ -1556,190 +1630,6 @@ select:focus-visible {
     #calendriers #tableauCalendrier tbody td:not(.cellule-examen):not(:first-child):not(:nth-child(2)) {
         background: #ffffff !important;
     }
-
-   
-       /* Éviter les sauts de page juste après le titre */
-    #calendriers .carte h2 {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-    }
-
-    
-}
-
-}
-
-/* =====================================================
-   EN-TÊTES ET COLONNES DU CALENDRIER
-   ===================================================== */
-
-/* FILIÈRE : en-tête + colonne entière */
-#tableauCalendrier th:first-child,
-#tableauCalendrier td:first-child {
-    background-color: rgb(252, 228, 214) !important;
-    color: #000000 !important;
-
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 3px;
-
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-
-/* AMPHIS : en-tête uniquement */
-#tableauCalendrier thead th:nth-child(2) {
-    background-color: rgb(252, 228, 214) !important;
-    color: #000000 !important;
-
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 3px;
-
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-
-/* DATES : première ligne */
-#tableauCalendrier thead tr:first-child th {
-    background-color: rgb(252, 228, 214) !important;
-    color: #000000 !important;
-
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 3px;
-
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-
-
-/* =====================================================
-   CRÉNEAUX : SANS COULEUR
-   ===================================================== */
-
-#tableauCalendrier thead tr:nth-child(2) th {
-    background-color: #ffffff !important;
-    color: #000000 !important;
-
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 3px;
-
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-
-/* FILIÈRE et AMPHIS */
-#tableauCalendrier thead th:first-child,
-#tableauCalendrier thead th:nth-child(2) {
-    background-color: rgb(252, 228, 214) !important;
-}
-
-   /* FILIÈRE et AMPHIS */
-#tableauCalendrier th:first-child,
-#tableauCalendrier td:first-child,
-#tableauCalendrier th:nth-child(2),
-#tableauCalendrier td:nth-child(2) {
-    background: rgb(252, 228, 214) !important;
-    color: #000000 !important;
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 3px;
-}
-
-
-/* MATIÈRES */
-#tableauCalendrier .cellule-examen {
-    background: rgb(153, 204, 255) !important;
-    color: #000000 !important;
-
-    font-family: "Calibri Light", Calibri, sans-serif !important;
-    font-size: var(--taille-impression-calendrier, 8px) !important;
-    font-weight: 400 !important;
-    line-height: 1.2 !important;
-
-    padding: 3px !important;
-    height: auto !important;
-
-    /* Texte horizontal */
-    writing-mode: horizontal-tb !important;
-    transform: none !important;
-
-    white-space: normal !important;
-    overflow: visible !important;
-    overflow-wrap: break-word !important;
-    word-break: normal !important;
-
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
- 
-/* Cellules vides */
-#tableauCalendrier tbody td:not(.cellule-examen):not(:first-child):not(:nth-child(2)) {
-    background: #ffffff !important;
-    color: #000000 !important;
-}
-
-/* Réduire les en-têtes et les noms des filières à l'impression */
-#tableauCalendrier thead th {
-    font-size: 7pt !important;
-    line-height: 1 !important;
-    padding: 2px !important;
-}
-
-#tableauCalendrier th:first-child,
-#tableauCalendrier td:first-child {
-    font-size: 7pt !important;
-    line-height: 1 !important;
-    padding: 2px !important;
-}
-
-  
-
-/* =====================================================
-   BORDURES DE TOUTES LES CELLULES DU CALENDRIER
-   ===================================================== */
-
-#tableauCalendrier {
-    border-collapse: collapse !important;
-    border: 1px solid #000000 !important;
-
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-}
-
-#tableauCalendrier th,
-#tableauCalendrier td {
-    border: 1px solid #000000 !important;
-}
-
-
-/* =====================================================
-   PAGINATION DU CALENDRIER PUBLIC
-   ===================================================== */
-
-#tableauCalendrier {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    border-collapse: collapse !important;
-    page-break-inside: auto;
-    break-inside: auto;
-}
-
-/* Répéter les en-têtes sur les pages suivantes */
-#tableauCalendrier thead {
-    display: table-header-group;
-}
-
-/* Éviter de couper les lignes entre deux pages */
-#tableauCalendrier tr {
-    height: auto !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-}
-  
 }
 
 /* =========================================================
