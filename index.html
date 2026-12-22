@@ -573,12 +573,19 @@
 
         const top = document.createElement('div');
         top.id = 'bandeau-info-tirage';
-        top.textContent = '🖨️ MODE TIRAGES : Cliquez sur les matières à déposer (vous pouvez changer de niveau L1/L2/L3 avant de valider). ';
+        const spanTexteTop = document.createElement('span');
+        spanTexteTop.id = 'texte-compteur-tirage';
+        spanTexteTop.innerHTML =
+            '🖨️ MODE TIRAGES : Cliquez sur les matières à déposer (vous pouvez changer de niveau L1/L2/L3 avant de valider) ' +
+            '<span style="display:inline-block; margin-left:8px; padding:3px 10px; background-color:#FFF7ED; color:#C2410C; border:1px solid #FDBA74; border-radius:6px; font-weight:700;">' +
+            'L1 : 0 ; L2 : 0 ; L3 : 0 ; MP : 0 ; MR : 0 sujets déposés' +
+            '</span> ';
         const btnR = document.createElement('button');
         btnR.type = 'button'; btnR.className = 'btn-reset-tirage'; btnR.textContent = '🔄 Réinitialiser (PIN)';
         btnR.onclick = resetAll;
-        top.appendChild(btnR);
+        top.append(spanTexteTop, btnR);
         carte.insertBefore(top, zone);
+
 
         const pan = document.createElement('div');
         pan.id = 'panneau-service-tirages';
@@ -708,14 +715,32 @@
             dl.appendChild(opt);
         });
     }
-
     function render() {
         const pan = document.getElementById('panneau-service-tirages');
         const tb = document.getElementById('liste-matieres-depot');
         const ens = (document.getElementById('nom-enseignant-depot')?.value || '').trim();
         const now = new Date().toLocaleString('fr-FR');
         majListeEnseignants();
+
+        // Mise à jour dynamique du badge orangé foncé par niveau dans le bandeau
+        const spanTop = document.getElementById('texte-compteur-tirage');
+        if (spanTop) {
+            const comptes = { L1: 0, L2: 0, L3: 0, MP: 0, MR: 0 };
+            reg.forEach(x => {
+                const n = String(x.niv || '').trim().toUpperCase();
+                if (Object.prototype.hasOwnProperty.call(comptes, n)) {
+                    comptes[n]++;
+                }
+            });
+            spanTop.innerHTML =
+                `🖨️ MODE TIRAGES : Cliquez sur les matières à déposer (vous pouvez changer de niveau L1/L2/L3 avant de valider) ` +
+                `<span style="display:inline-block; margin-left:8px; padding:3px 10px; background-color:#FFF7ED; color:#C2410C; border:1px solid #FDBA74; border-radius:6px; font-weight:700;">` +
+                `L1 : ${comptes.L1} ; L2 : ${comptes.L2} ; L3 : ${comptes.L3} ; MP : ${comptes.MP} ; MR : ${comptes.MR} sujets déposés` +
+                `</span> `;
+        }
+
         tb.innerHTML = '';
+
 
         // 1. Matières en cours de sélection (multi-niveaux L1, L2, L3...)
         sel.forEach((x, i) => {
