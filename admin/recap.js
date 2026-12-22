@@ -690,18 +690,96 @@ type: "Charge lissée (μ ± σ)",
 detail: "Tous les créneaux (" + comptesLocauxParCreneau.length + ") respectent l'équilibre statistique (moyenne μ = " + mu.toFixed(1) + " locaux/créneau, écart-type σ = " + sigma.toFixed(1) + ")."
 });
 }
-const ordreNiveau = { ROUGE: 0, BLEU: 1, VERT: 2 };
+const totalCreneauxSession = sallesParCreneau.size;
+const creneauxParLocalUniquement = new Map();
+
+occupationParSalleCreneau.forEach(bloc => {
+    const cleNorm = bloc.codeSalle.replace(/\s+/g, "");
+    const info = mapCapacites.get(cleNorm);
+    const estAmphi = info ? info.categorie === "amphi" : /^a\s*\d|^amphi/i.test(bloc.codeSalle);
+    const categorie = estAmphi ? "amphi" : "salle";
+
+    if (!creneauxParLocalUniquement.has(cleNorm)) {
+        creneauxParLocalUniquement.set(cleNorm, {
+            code: bloc.codeSalle,
+            categorie,
+            capacite: info ? info.capacite : 0,
+            creneaux: new Set()
+        });
+    }
+    creneauxParLocalUniquement.get(cleNorm).creneaux.add(bloc.date + "||" + bloc.creneau);
+});
+
+["amphi", "salle"].forEach(categorieCible => {
+    const listeLocauxCat = Array.from(creneauxParLocalUniquement.values())
+        .filter(l => l.categorie === categorieCible)
+        .sort((a, b) =>
+            a.code.replace(/\s+/g, "").localeCompare(b.code.replace(/\s+/g, ""), "fr", { numeric: true })
+        );
+
+    const pairesComplementaires = [];
+    for (let i = 0; i < listeLocauxCat.length; i++) {
+        for (let j = i + 1; j < listeLocauxCat.length; j++) {
+            const lA = listeLocauxCat[i];
+            const lB = listeLocauxCat[j];
+
+            let chevauchement = false;
+            for (const cr of lA.creneaux) {
+                if (lB.creneaux.has(cr)) {
+                    chevauchement = true;
+                    break;
+                }
+            }
+
+            if (!chevauchement) {
+                const totalComb = lA.creneaux.size + lB.creneaux.size;
+                const libresRestants = Math.max(0, totalCreneauxSession - totalComb);
+                pairesComplementaires.push({
+                    lA,
+                    lB,
+                    totalComb,
+                    libresRestants
+                });
+            }
+        }
+    }
+
+    pairesComplementaires.sort((p1, p2) => p2.totalComb - p1.totalComb);
+
+    const nomType = categorieCible === "amphi" ? "Amphi" : "Salle";
+    const typeAlerte = categorieCible === "amphi"
+        ? "Amphis complémentaires (0 conflit)"
+        : "Salles complémentaires (0 conflit)";
+
+    pairesComplementaires.forEach(paire => {
+        const capA = paire.lA.capacite > 0 ? " (" + paire.lA.capacite + " pl.)" : "";
+        const capB = paire.lB.capacite > 0 ? " (" + paire.lB.capacite + " pl.)" : "";
+        alertes.push({
+            niveau: "JAUNE",
+            famille: "Optimisation Locaux",
+            type: typeAlerte,
+            detail:
+                nomType + " " + paire.lA.code + capA + " [" + paire.lA.creneaux.size + " créneau(x)] et " +
+                nomType + " " + paire.lB.code + capB + " [" + paire.lB.creneaux.size + " créneau(x)] ne se chevauchent jamais : " +
+                "leur fusion libère 1 " + nomType.toLowerCase() + " complet(e) (occupation combinée : " + paire.totalComb + "/" + totalCreneauxSession + " créneaux, " + paire.libresRestants + " libre(s))."
+        });
+    });
+});
+
+const ordreNiveau = { JAUNE: 0, ROUGE: 1, BLEU: 2, VERT: 3 };
 alertes.sort((a, b) => ordreNiveau[a.niveau] - ordreNiveau[b.niveau]);
 return {
 alertes,
 stats: {
 mu: Number(mu.toFixed(2)),
 sigma: Number(sigma.toFixed(2)),
+nbJaunes: alertes.filter(a => a.niveau === "JAUNE").length,
 nbRouges: alertes.filter(a => a.niveau === "ROUGE").length,
 nbBleus: alertes.filter(a => a.niveau === "BLEU").length,
 nbVerts: alertes.filter(a => a.niveau === "VERT").length
 }
 };
+
 }
 function afficherAlertesRecap(calendriers, matieres, sallesDisponibles, listeEffectifs) {
 const conteneurLocaux = document.getElementById("tableauRecapLocaux");
