@@ -4,10 +4,14 @@
 // Navigation et gestion générale de l'interface
 // =========================================================
 
+import {
+    getFirestore,
+    collection,
+    getDocs
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+import { app } from "../firebase-config.js";
 
-// =========================================================
-// 1. ATTENDRE LE CHARGEMENT DE LA PAGE
-// =========================================================
+const db = getFirestore(app);
 
 function initialiserApplicationPublique() {
 
@@ -23,36 +27,25 @@ function initialiserApplicationPublique() {
         ".section-app"
     );
 
-    const selectAnnee = document.getElementById(
-        "anneeUniversitaire"
-    );
-
     const anneeAffichee = document.getElementById(
         "anneeAffichee"
     );
 
 
     // =====================================================
-    // 2. AFFICHER UNE SECTION
+    // 1. AFFICHER UNE SECTION
     // =====================================================
 
     function afficherSection(idSection) {
-
-        // Masquer toutes les sections
         sections.forEach(section => {
             section.classList.remove("active");
         });
 
-
-        // Afficher la section demandée
         const section = document.getElementById(idSection);
-
         if (section) {
             section.classList.add("active");
         }
 
-
-        // Faire remonter la page en haut
         window.scrollTo({
             top: 0,
             behavior: "smooth"
@@ -61,383 +54,228 @@ function initialiserApplicationPublique() {
 
 
     // =====================================================
-    // 3. GESTION DU MENU PRINCIPAL
+    // 2. GESTION DU MENU PRINCIPAL
     // =====================================================
 
     boutonsMenu.forEach(bouton => {
-
         bouton.addEventListener("click", () => {
-
             const idSection = bouton.dataset.section;
-
             if (!idSection) {
                 return;
             }
-
             afficherSection(idSection);
-
         });
-
     });
 
 
     // =====================================================
-    // 4. ANNÉE UNIVERSITAIRE
+    // 3. NIVEAU DU CALENDRIER
     // =====================================================
 
-    function mettreAJourAnnee() {
-
-        if (!selectAnnee || !anneeAffichee) {
-            return;
-        }
-
-        const annee = selectAnnee.value;
-
-        if (annee) {
-            anneeAffichee.textContent = annee;
-        }
-
-    }
-
-
-    // Mise à jour lorsque l'utilisateur change l'année
-    if (selectAnnee) {
-
-        selectAnnee.addEventListener(
-            "change",
-            mettreAJourAnnee
-        );
-
-    }
-
-
-    // Affichage initial
-    mettreAJourAnnee();
-
-
-    // =====================================================
-    // 5. NIVEAU DU CALENDRIER
-    // =====================================================
-
-  const selectNiveau = document.getElementById(
-    "selectNiveau"
-);
-
-    const niveauCalendrier = document.getElementById(
-        "niveauCalendrier"
-    );
-
-    const recapNiveau = document.getElementById(
-        "recapNiveau"
-    );
-
+    const selectNiveau = document.getElementById("selectNiveau");
+    const niveauCalendrier = document.getElementById("niveauCalendrier");
+    const recapNiveau = document.getElementById("recapNiveau");
 
     function mettreAJourNiveau() {
-
         if (!selectNiveau) {
             return;
         }
-
         const niveau = selectNiveau.value;
 
-
-        // Titre du calendrier
         if (niveauCalendrier) {
             niveauCalendrier.textContent = niveau;
         }
-
-
-        // Niveau du récapitulatif
         if (recapNiveau) {
             recapNiveau.textContent = niveau;
         }
-
     }
-
 
     if (selectNiveau) {
-
-        selectNiveau.addEventListener(
-            "change",
-            mettreAJourNiveau
-        );
-
+        selectNiveau.addEventListener("change", mettreAJourNiveau);
     }
-
 
     mettreAJourNiveau();
 
 
     // =====================================================
-    // 6. GESTION DU SEMESTRE ET DU RÉGIME
+    // 4. BOUTON AFFICHER LE CALENDRIER
     // =====================================================
 
-    const selectSemestre = document.getElementById(
-    "selectSemestre"
-);
+    const selectSemestre = document.getElementById("selectSemestre");
+    const selectRegime = document.getElementById("selectRegime");
+    const selectSession = document.getElementById("selectSession");
+    const btnAfficherCalendrier = document.getElementById("btnAfficherCalendrier");
 
-const selectRegime = document.getElementById(
-    "selectRegime"
-);
+    if (btnAfficherCalendrier) {
+        btnAfficherCalendrier.addEventListener("click", async function () {
+            const niveau = selectNiveau ? selectNiveau.value : "";
+            const semestre = selectSemestre ? selectSemestre.value : "";
+            const regime = selectRegime ? selectRegime.value : "";
+            const sessionCode = selectSession ? selectSession.value : "";
 
-const selectSession = document.getElementById(
-    "selectSession"
-);
+            console.log("📅 Demande d'affichage du calendrier :", {
+                niveau,
+                semestre,
+                regime,
+                sessionCode
+            });
 
-    // Les options régime/session sont exclusivement gérées par calendriers.js.
-    // Ne pas reconstruire ici une liste de codes CC/MX prédéfinis.
-// =====================================================
-// 7. BOUTON AFFICHER LE CALENDRIER
-// =====================================================
-
-const btnAfficherCalendrier =
-    document.getElementById(
-        "btnAfficherCalendrier"
-    );
-
-if (btnAfficherCalendrier) {
-
-    btnAfficherCalendrier.addEventListener(
-        "click",
-        async function () {
-
-            const niveau =
-                selectNiveau
-                    ? selectNiveau.value
-                    : "";
-
-            const semestre =
-                selectSemestre
-                    ? selectSemestre.value
-                    : "";
-
-            const regime =
-                selectRegime
-                    ? selectRegime.value
-                    : "";
-
-            const sessionCode =
-                selectSession
-                    ? selectSession.value
-                    : "";
-
-            console.log(
-                "📅 Demande d'affichage du calendrier :",
-                {
-                    niveau: niveau,
-                    semestre: semestre,
-                    regime: regime,
-                    sessionCode: sessionCode
-                }
-            );
-
-            // ---------------------------------------------
-            // Vérification des paramètres
-            // ---------------------------------------------
-
-            if (
-                !niveau ||
-                !semestre ||
-                !regime ||
-                !sessionCode
-            ) {
-
-                console.warn(
-                    "⚠️ Paramètres du calendrier incomplets."
-                );
-
+            if (!niveau || !semestre || !regime || !sessionCode) {
+                console.warn("⚠️ Paramètres du calendrier incomplets.");
                 return;
             }
 
-            // ---------------------------------------------
-            // Afficher le niveau
-            // ---------------------------------------------
-
             if (niveauCalendrier) {
-
-                niveauCalendrier.textContent =
-                    niveau;
-
+                niveauCalendrier.textContent = niveau;
             }
 
-            // ---------------------------------------------
-            // Construire le calendrier
-            // depuis Firestore
-            // ---------------------------------------------
-
-            if (
-                typeof window.construireCalendrier ===
-                "function"
-            ) {
-
+            if (typeof window.construireCalendrier === "function") {
                 await window.construireCalendrier();
-
+            } else {
+                console.error("❌ construireCalendrier() est introuvable.");
             }
-            else {
-
-                console.error(
-                    "❌ construireCalendrier() est introuvable."
-                );
-
-            }
-
-        }
-    );
-
-}
-    
-    // =====================================================
-    // 7. BOUTON GÉNÉRER
-    // =====================================================
-
-    const btnGenerer = document.getElementById(
-        "btnGenerer"
-    );
-
-
-    if (btnGenerer) {
-
-        btnGenerer.addEventListener(
-            "click",
-            () => {
-
-                /*
-                 * Pour le moment, le moteur de planification
-                 * n'est pas encore installé.
-                 *
-                 * Il sera ajouté plus tard dans :
-                 *
-                 * js/planification.js
-                 */
-
-                alert(
-                    "Le moteur de planification sera ajouté dans l'étape suivante."
-                );
-
-            }
-        );
-
+        });
     }
 
 
     // =====================================================
-    // 8. BOUTON CONSULTATION SMARTPHONE
+    // 5. BOUTON CONSULTATION SMARTPHONE
     // =====================================================
 
-    const btnConsultationMobile =
-        document.getElementById(
-            "btnConsultationMobile"
-        );
-
+    const btnConsultationMobile = document.getElementById("btnConsultationMobile");
 
     if (btnConsultationMobile) {
-
-        btnConsultationMobile.addEventListener(
-            "click",
-            () => {
-
-                afficherSection("calendriers");
-
-            }
-        );
-
+        btnConsultationMobile.addEventListener("click", () => {
+            afficherSection("calendriers");
+        });
     }
 
-// =====================================================
-// 8 BIS. AFFICHER LES SESSIONS SUR L'ACCUEIL
-// =====================================================
 
-async function afficherSessionsAccueil() {
+    // =====================================================
+    // 6. FORMATAGE DES DATES (FIRESTORE TIMESTAMP, ISO OU JJ/MM/AAAA)
+    // =====================================================
 
-    const corpsTableau =
-        document.getElementById("corpsTableauSessions");
+    function formaterDateSession(val) {
+        if (!val) return "";
 
-    if (!corpsTableau) {
-        return;
+        if (typeof val === "object" && typeof val.toDate === "function") {
+            const d = val.toDate();
+            return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+        }
+
+        const str = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+            const [a, m, j] = str.substring(0, 10).split("-");
+            return `${j}/${m}/${a}`;
+        }
+
+        return str;
     }
 
-    // Attendre le chargement des données Excel
-    if (window.donneesChargees) {
 
-        const chargementOK =
-            await window.donneesChargees;
+    // =====================================================
+    // 7. AFFICHER LES SESSIONS SUR L'ACCUEIL (FIRESTORE -> EXCEL)
+    // =====================================================
 
-        if (!chargementOK) {
-
-            console.warn(
-                "⚠️ Impossible de charger les sessions."
-            );
-
+    async function afficherSessionsAccueil() {
+        const corpsTableau = document.getElementById("corpsTableauSessions");
+        if (!corpsTableau) {
             return;
         }
+
+        let sessions = [];
+
+        // A. Chargement prioritaire depuis Firestore (collection "sessions")
+        try {
+            const snapshot = await getDocs(collection(db, "sessions"));
+            if (!snapshot.empty) {
+                sessions = snapshot.docs.map(doc => {
+                    const d = doc.data();
+                    return {
+                        anneeUniversitaire: d.anneeUniversitaire || d.annee || "",
+                        semestreCode: d.semestreCode || d.semestre || "",
+                        regimeCode: d.regimeCode || d.regime || "",
+                        sessionCode: d.sessionCode || d.code || doc.id,
+                        sessionLibelle: d.sessionLibelle || d.libelle || d.intitule || "",
+                        dateDebutAffichage: formaterDateSession(d.dateDebutAffichage || d.dateDebut),
+                        dateFinAffichage: formaterDateSession(d.dateFinAffichage || d.dateFin)
+                    };
+                });
+                console.log("🔥 Sessions chargées depuis Firestore :", sessions.length);
+            }
+        } catch (err) {
+            console.warn("⚠️ Impossible de lire Firestore, repli sur Excel :", err);
+        }
+
+        // B. Repli sur le fichier Excel si Firestore est vide ou inaccessible
+        if (sessions.length === 0 && window.donneesChargees) {
+            const chargementOK = await window.donneesChargees;
+            if (chargementOK && typeof window.obtenirSessions === "function") {
+                sessions = window.obtenirSessions();
+                console.log("📊 Sessions chargées depuis Excel :", sessions.length);
+            }
+        }
+
+        // C. Filtrage sur l'année universitaire affichée en haut de page
+        const anneeActive = anneeAffichee ? anneeAffichee.textContent.trim() : "";
+        let sessionsFiltrees = sessions;
+
+        if (anneeActive) {
+            const parAnnee = sessions.filter(
+                s => String(s.anneeUniversitaire).trim() === anneeActive
+            );
+            if (parAnnee.length > 0) {
+                sessionsFiltrees = parAnnee;
+            }
+        }
+
+        // D. Tri par semestre (S1, S2) puis par code de session
+        sessionsFiltrees.sort((a, b) => {
+            const compSem = String(a.semestreCode).localeCompare(String(b.semestreCode));
+            if (compSem !== 0) return compSem;
+            return String(a.sessionCode).localeCompare(String(b.sessionCode));
+        });
+
+        // E. Rendu dans le tableau HTML
+        corpsTableau.innerHTML = "";
+
+        if (!Array.isArray(sessionsFiltrees) || sessionsFiltrees.length === 0) {
+            const ligne = document.createElement("tr");
+            ligne.innerHTML = `
+                <td colspan="7">
+                    Aucune session disponible.
+                </td>
+            `;
+            corpsTableau.appendChild(ligne);
+            return;
+        }
+
+        sessionsFiltrees.forEach(function (session) {
+            const ligne = document.createElement("tr");
+            ligne.innerHTML = `
+                <td>${session.anneeUniversitaire || ""}</td>
+                <td>${session.semestreCode || ""}</td>
+                <td>${session.regimeCode || ""}</td>
+                <td>${session.sessionCode || ""}</td>
+                <td>${session.sessionLibelle || ""}</td>
+                <td>${session.dateDebutAffichage || ""}</td>
+                <td>${session.dateFinAffichage || ""}</td>
+            `;
+            corpsTableau.appendChild(ligne);
+        });
+
+        console.log("📅 Sessions affichées sur l'accueil :", sessionsFiltrees.length);
     }
 
-    // Récupérer les sessions
-    const sessions =
-        typeof window.obtenirSessions === "function"
-            ? window.obtenirSessions()
-            : [];
 
-    // Vider le tableau
-    corpsTableau.innerHTML = "";
-
-    if (!Array.isArray(sessions) || sessions.length === 0) {
-
-        const ligne =
-            document.createElement("tr");
-
-        ligne.innerHTML = `
-            <td colspan="7">
-                Aucune session disponible.
-            </td>
-        `;
-
-        corpsTableau.appendChild(ligne);
-
-        return;
-    }
-
-    // Afficher les sessions
-    sessions.forEach(function (session) {
-
-        const ligne =
-            document.createElement("tr");
-
-        ligne.innerHTML = `
-            <td>${session.anneeUniversitaire || ""}</td>
-            <td>${session.semestreCode || ""}</td>
-            <td>${session.regimeCode || ""}</td>
-            <td>${session.sessionCode || ""}</td>
-            <td>${session.sessionLibelle || ""}</td>
-            <td>${session.dateDebutAffichage || ""}</td>
-            <td>${session.dateFinAffichage || ""}</td>
-        `;
-
-        corpsTableau.appendChild(ligne);
-
-    });
-
-    console.log(
-        "📅 Sessions affichées sur l'accueil :",
-        sessions.length
-    );
-}
-    
     // =====================================================
-    // 9. INITIALISATION
+    // 8. INITIALISATION
     // =====================================================
 
-    // Accueil affiché au démarrage
-afficherSection("accueil");
+    afficherSection("accueil");
+    afficherSessionsAccueil();
 
-// Afficher les sessions d'examens
-afficherSessionsAccueil();
-
-
-console.log(
-    "Planification des examens : application initialisée."
-);
-
+    console.log("Planification des examens : application initialisée.");
 }
 
 if (document.readyState === "loading") {
