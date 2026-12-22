@@ -4265,11 +4265,17 @@ document.addEventListener("click", async function (evenement) {
         }
 
         const docs = snap.docs;
+        const promessesLots = [];
+
         for (let i = 0; i < docs.length; i += 450) {
             const batch = writeBatch(db);
             docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
-            await batch.commit();
+            promessesLots.push(batch.commit());
         }
+
+        bouton.textContent = `⏳ Suppression de ${docs.length} docs...`;
+        await Promise.all(promessesLots);
+
 
         console.log(`✅ ${docs.length} document(s) supprimé(s) de la collection 'calendriers'.`);
         alert(`✅ Collection 'calendriers' vidée avec succès (${docs.length} document(s) supprimé(s)).`);
