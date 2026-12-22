@@ -1309,7 +1309,7 @@ function afficherSIAD() {
     // Le tableau des locaux compte les locaux distincts
     // dont l'affectation a été retrouvée pour chaque créneau.
    
-    // -----------------------------------------
+       // -----------------------------------------
     // TABLEAU DES LOCAUX : VALEURS PONDÉRÉES
     // -----------------------------------------
 
@@ -1323,30 +1323,6 @@ function afficherSIAD() {
         Number(document.getElementById("poidsAmphiSIAD")?.value) || 0
     ));
 
-    // Calcul de la moyenne et de l'écart-type du besoin en surveillants par créneau
-    const totauxPondParCreneau = donnees.creneaux.map(c => {
-        const ensemble = donnees.locaux.get(c.cle);
-        if (!ensemble) return 0;
-        return ensemble.salles.size * poidsSalle + ensemble.amphis.size * poidsAmphi;
-    });
-
-    const nbCreneauxLocaux = totauxPondParCreneau.length;
-    const totalGlobalPond = totauxPondParCreneau.reduce((acc, v) => acc + v, 0);
-
-    let titreVoletLocaux = "🏫 Utilisation pondérée des salles et amphithéâtres";
-    if (nbCreneauxLocaux > 0) {
-        const moyenneSurveillants = totalGlobalPond / nbCreneauxLocaux;
-        const varianceSurveillants =
-            totauxPondParCreneau.reduce((acc, v) => acc + Math.pow(v - moyenneSurveillants, 2), 0) /
-            nbCreneauxLocaux;
-        const ecartTypeSurveillants = Math.sqrt(varianceSurveillants);
-
-        titreVoletLocaux =
-            `🏫 Besoin en surveillants (pondéré) : Moyenne par Créneau = ${moyenneSurveillants.toFixed(2).replace(".", ",")} ; ` +
-            `Écart-type = ${ecartTypeSurveillants.toFixed(2).replace(".", ",")}`;
-    }
-
-    
     // Calcul de la moyenne et de l'écart-type du besoin en surveillants par créneau
     const totauxPondParCreneau = donnees.creneaux.map(c => {
         const ensemble = donnees.locaux.get(c.cle);
@@ -1424,7 +1400,6 @@ function afficherSIAD() {
 
         "Total pondéré par créneau"
     );
-
 
     resultat.innerHTML = tableauExamens + tableauLocaux;
 
