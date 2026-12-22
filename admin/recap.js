@@ -896,8 +896,9 @@ trHead.appendChild(th);
 thead.appendChild(trHead);
 table.appendChild(thead);
 const tbody = document.createElement("tbody");
-const libellesNiveau = { ROUGE: "Critique", BLEU: "Attention", VERT: "Optimal" };
+const libellesNiveau = { JAUNE: "Libres", ROUGE: "Critique", BLEU: "Attention", VERT: "Optimal" };
 const stylesBadge = {
+JAUNE: { bg: "#fef9c3", color: "#854d0e" },
 ROUGE: { bg: "#fee2e2", color: "#991b1b" },
 BLEU: { bg: "#dbeafe", color: "#1e40af" },
 VERT: { bg: "#dcfce7", color: "#166534" }
