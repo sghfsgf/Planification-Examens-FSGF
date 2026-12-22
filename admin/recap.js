@@ -309,186 +309,206 @@ return valeurs.includes(valeurChoisie);
 // =====================================================
 // MODULE ALERTES (INTÉGRITÉ, CAPACITÉ, QUALITÉ, STATS μ/σ)
 // =====================================================
+
 let dernieresAlertesRecap = [];
+
 function analyserAlertesSession(calendriersFiltres, matieres, sallesDisponibles, listeEffectifs, criteres) {
-const alertes = [];
-const listeSalles = Array.isArray(sallesDisponibles) ? sallesDisponibles : [];
-// Index des capacités des locaux
-const mapCapacites = new Map();
-let capaciteTotaleParc = 0;
-let maxCapaciteAmphi = 0;
-listeSalles.forEach(s => {
-const cle = s.code.replace(/\s+/g, "");
-const cap = Number(s.capacite) || 0;
-mapCapacites.set(cle, { ...s, capacite: cap });
-capaciteTotaleParc += cap;
-if (s.categorie === "amphi" && cap > maxCapaciteAmphi) {
-maxCapaciteAmphi = cap;
-}
-});
-// Index des effectifs par niveau|filiere
-const mapEffectifs = new Map();
-(Array.isArray(listeEffectifs) ? listeEffectifs : []).forEach(e => {
-if (String(e.anneeUniversitaire ?? "").trim() === criteres.annee) {
-const cle = normaliser(e.niveauCode) + "|" + normaliser(e.filiereCode);
-mapEffectifs.set(cle, Number(e.effectif) || 0);
-}
-});
-// Structures d'agrégation
-const occupationParSalleCreneau = new Map();
-const sallesParCreneau = new Map();
-const etudiantsParCreneau = new Map();
-const matieresPlanifieesParFiliere = new Map();
-let nbRepetitionsFiliere = 0;
-let nbRepetitionsMatiere = 0;
-let nbOublisMatiere = 0;
-// 1. AUDIT D'INTÉGRITÉ PAR CALENDRIER (Répétitions de filières & matières)
-calendriersFiltres.forEach((cal, idxCal) => {
-const nomCal = cal.titre || cal.nom || Calendrier #${idxCal + 1} (${cal.planning?.niveauCode ?? cal.niveauCode ?? "Session"});
-const niveauCal = String(cal.planning?.niveauCode ?? cal.niveauCode ?? "").trim();
-const filieres = Array.isArray(cal.planning?.filieres) ? cal.planning.filieres : [];
-const occurrencesFiliereDansCal = new Map();
-filieres.forEach((filiere, idxFil) => {
-const filiereCode = String(filiere.filiereCode ?? "").trim();
-if (!filiereCode) return;
-const cleFilNorm = normaliser(filiereCode);
-const cleNivFilNorm = normaliser(niveauCal) + "|" + cleFilNorm;
-const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
-const examensOccupes = cellules.filter(c => c.estOccupee === true);
-if (!occurrencesFiliereDansCal.has(cleFilNorm)) {
-occurrencesFiliereDansCal.set(cleFilNorm, []);
-}
-occurrencesFiliereDansCal.get(cleFilNorm).push({
-filiereCode,
-nbExamens: examensOccupes.length,
-index: idxFil + 1
-});
-// Effectif global de la filière
-const rep = Array.isArray(filiere.repartitionLocaux) ? filiere.repartitionLocaux : [];
-const repMap = new Map(rep.map(r => [String(r.codeLocal ?? "").trim().replace(/\s+/g, ""), Number(r.effectif) || 0]));
-let effectifFiliere = mapEffectifs.get(cleNivFilNorm);
-if (effectifFiliere === undefined && rep.length > 0) {
-effectifFiliere = rep.reduce((s, r) => s + (Number(r.effectif) || 0), 0);
-}
-effectifFiliere = Number(effectifFiliere) || 0;
-// Locaux affectés à cette filière
-const amphisBruts = Array.isArray(filiere.amphis) ? filiere.amphis : [];
-const locauxFiliere = [...new Set(amphisBruts.map(l => String(l).trim()).filter(Boolean))];
-// Vérification de la fragmentation de la filière (≥ 4 petites salles alors qu'un amphi suffit)
-const petitesSalles = locauxFiliere.filter(code => {
-const info = mapCapacites.get(code.replace(/\s+/g, ""));
-return info ? info.categorie === "salle" : !/^a\s*\d|^amphi/i.test(code);
-});
-if (petitesSalles.length >= 4 && effectifFiliere > 0 && maxCapaciteAmphi >= effectifFiliere) {
-const moyParSalle = Math.round(effectifFiliere / locauxFiliere.length);
-alertes.push({
-niveau: "BLEU",
-famille: "Qualité Affectation",
-type: "Fragmentation élevée",
-detail: La filière ${filiereCode} (${effectifFiliere} étudiants) est éclatée sur ${locauxFiliere.length} locaux dont ${petitesSalles.length} salles (moy. ${moyParSalle} étud./salle), alors qu'un amphithéâtre disponible peut l'accueillir.
-});
-}
-// Suivi des matières programmées pour cette filière dans ce calendrier
-const occurrencesMatiere = new Map();
-if (!matieresPlanifieesParFiliere.has(cleNivFilNorm)) {
-matieresPlanifieesParFiliere.set(cleNivFilNorm, new Set());
-}
-examensOccupes.forEach(cellule => {
-const matiereNom = String(
-cellule.matiereLibelle || cellule.matiere || cellule.matiereCode || cellule.intitule || "Matière non précisée"
-).trim();
-const matiereNorm = normaliser(matiereNom);
-const matiereCodeNorm = normaliser(cellule.matiereCode || "");
-matieresPlanifieesParFiliere.get(cleNivFilNorm).add(matiereNorm);
-if (matiereCodeNorm) matieresPlanifieesParFiliere.get(cleNivFilNorm).add(matiereCodeNorm);
-const dateTxt = cellule.dateAffichage || "Date N/C";
-const creneauTxt = (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || "");
-const cleCreneau = dateTxt + "||" + creneauTxt;
-const dureeMin = parserDureeMinutes(cellule);
-const locauxCellule = Array.isArray(cellule.locaux) && cellule.locaux.length > 0
-? cellule.locaux.map(l => String(l).trim()).filter(Boolean)
-: locauxFiliere;
-const descOccurrence = ${dateTxt} (${creneauTxt}) — Locaux : ${locauxCellule.join(", ") || "Aucun"};
-if (!occurrencesMatiere.has(matiereNorm)) {
-occurrencesMatiere.set(matiereNorm, { libelle: matiereNom, slots: [] });
-}
-occurrencesMatiere.get(matiereNorm).slots.push(descOccurrence);
-// Agrégation par créneau et par salle
-if (!sallesParCreneau.has(cleCreneau)) sallesParCreneau.set(cleCreneau, new Set());
-etudiantsParCreneau.set(cleCreneau, (etudiantsParCreneau.get(cleCreneau) || 0) + effectifFiliere);
-const effectifParLocalDefaut = locauxCellule.length > 0
-? Math.round(effectifFiliere / locauxCellule.length)
-: effectifFiliere;
-locauxCellule.forEach(codeLocal => {
-const cleLocalNorm = codeLocal.replace(/\s+/g, "");
-sallesParCreneau.get(cleCreneau).add(cleLocalNorm);
-const cleSalleCreneau = ${cleLocalNorm}||${cleCreneau};
-if (!occupationParSalleCreneau.has(cleSalleCreneau)) {
-const infoSalle = mapCapacites.get(cleLocalNorm);
-occupationParSalleCreneau.set(cleSalleCreneau, {
-codeSalle: codeLocal,
-date: dateTxt,
-creneau: creneauTxt,
-effectifTotal: 0,
-capacite: infoSalle ? infoSalle.capacite : 0,
-groupes: []
-});
-}
-const effLocal = repMap.has(cleLocalNorm) ? repMap.get(cleLocalNorm) : effectifParLocalDefaut;
-const bloc = occupationParSalleCreneau.get(cleSalleCreneau);
-bloc.effectifTotal += effLocal;
-bloc.groupes.push({
-filiere: filiereCode,
-matiere: matiereNom,
-dureeMin
-});
-});
-});
-// Alerte 🔴 Répétition d'une ou plusieurs matières pour une même filière
-const doublonsMatieres = [];
-occurrencesMatiere.forEach(info => {
-if (info.slots.length > 1) {
-nbRepetitionsMatiere++;
-doublonsMatieres.push("${info.libelle}" (${info.slots.length} fois : ${info.slots.join(" ; ")}));
-}
-});
-if (doublonsMatieres.length > 0) {
-alertes.push({
-niveau: "ROUGE",
-famille: "Intégrité Calendrier",
-type: "Répétition de matière(s)",
-detail: Calendrier "${nomCal}" — La filière ${filiereCode} comporte ${doublonsMatieres.length} matière(s) répétée(s) : ${doublonsMatieres.join(" | ")}.
-});
-}
-});
-// Alerte 🔴 Répétition d'une filière dans un même calendrier
-occurrencesFiliereDansCal.forEach(liste => {
-if (liste.length > 1) {
-nbRepetitionsFiliere++;
-const nomFiliere = liste[0].filiereCode;
-const resumeOcc = liste
-.map(o => Entrée #${o.index} (${o.nbExamens} épreuve(s)))
-.join(" vs ");
-alertes.push({
-niveau: "ROUGE",
-famille: "Intégrité Calendrier",
-type: "Répétition de filière",
-detail: Calendrier "${nomCal}" — La filière ${nomFiliere} apparaît ${liste.length} fois dans ce même calendrier : ${resumeOcc}.
-});
-}
-});
-});
-// 2. AUDIT DE COMPLÉTUDE (Oubli de matière par rapport à la collection "matieres")
-if (Array.isArray(matieres)) {
-const matieresSession = matieres.filter(m =>
-correspondCritere(m, CHAMPS_MATIERES.annee, criteres.annee) &&
-correspondCritere(m, CHAMPS_MATIERES.semestre, criteres.semestre) &&
-correspondCritere(m, CHAMPS_MATIERES.regime, criteres.regime) &&
-correspondCritere(m, CHAMPS_MATIERES.session, criteres.session)
-);
-const manquantesParFiliere = new Map();
-matieresSession.forEach(m => {
-const niv = String(lireChamp(m, CHAMPS_MATIERES.niveau) ?? "").trim();
+    const alertes = [];
+    const listeSalles = Array.isArray(sallesDisponibles) ? sallesDisponibles : [];
+
+    const mapCapacites = new Map();
+    let capaciteTotaleParc = 0;
+    let maxCapaciteAmphi = 0;
+
+    listeSalles.forEach(s => {
+        const cle = s.code.replace(/\s+/g, "");
+        const cap = Number(s.capacite) || 0;
+        mapCapacites.set(cle, { ...s, capacite: cap });
+        capaciteTotaleParc += cap;
+        if (s.categorie === "amphi" && cap > maxCapaciteAmphi) {
+            maxCapaciteAmphi = cap;
+        }
+    });
+
+    const mapEffectifs = new Map();
+    (Array.isArray(listeEffectifs) ? listeEffectifs : []).forEach(e => {
+        if (String(e.anneeUniversitaire ?? "").trim() === criteres.annee) {
+            const cle = normaliser(e.niveauCode) + "|" + normaliser(e.filiereCode);
+            mapEffectifs.set(cle, Number(e.effectif) || 0);
+        }
+    });
+
+    const occupationParSalleCreneau = new Map();
+    const sallesParCreneau = new Map();
+    const etudiantsParCreneau = new Map();
+    const matieresPlanifieesParFiliere = new Map();
+
+    let nbRepetitionsFiliere = 0;
+    let nbRepetitionsMatiere = 0;
+    let nbOublisMatiere = 0;
+
+    calendriersFiltres.forEach((cal, idxCal) => {
+        const nomCal = cal.titre || cal.nom || ("Calendrier #" + (idxCal + 1) + " (" + (cal.planning?.niveauCode ?? cal.niveauCode ?? "Session") + ")");
+        const niveauCal = String(cal.planning?.niveauCode ?? cal.niveauCode ?? "").trim();
+        const filieres = Array.isArray(cal.planning?.filieres) ? cal.planning.filieres : [];
+
+        const occurrencesFiliereDansCal = new Map();
+
+        filieres.forEach((filiere, idxFil) => {
+            const filiereCode = String(filiere.filiereCode ?? "").trim();
+            if (!filiereCode) return;
+
+            const cleFilNorm = normaliser(filiereCode);
+            const cleNivFilNorm = normaliser(niveauCal) + "|" + cleFilNorm;
+            const cellules = Array.isArray(filiere.cellules) ? filiere.cellules : [];
+            const examensOccupes = cellules.filter(c => c.estOccupee === true);
+
+            if (!occurrencesFiliereDansCal.has(cleFilNorm)) {
+                occurrencesFiliereDansCal.set(cleFilNorm, []);
+            }
+            occurrencesFiliereDansCal.get(cleFilNorm).push({
+                filiereCode,
+                nbExamens: examensOccupes.length,
+                index: idxFil + 1
+            });
+
+            const rep = Array.isArray(filiere.repartitionLocaux) ? filiere.repartitionLocaux : [];
+            const repMap = new Map(rep.map(r => [String(r.codeLocal ?? "").trim().replace(/\s+/g, ""), Number(r.effectif) || 0]));
+            let effectifFiliere = mapEffectifs.get(cleNivFilNorm);
+            if (effectifFiliere === undefined && rep.length > 0) {
+                effectifFiliere = rep.reduce((s, r) => s + (Number(r.effectif) || 0), 0);
+            }
+            effectifFiliere = Number(effectifFiliere) || 0;
+
+            const amphisBruts = Array.isArray(filiere.amphis) ? filiere.amphis : [];
+            const locauxFiliere = [...new Set(amphisBruts.map(l => String(l).trim()).filter(Boolean))];
+
+            const petitesSalles = locauxFiliere.filter(code => {
+                const info = mapCapacites.get(code.replace(/\s+/g, ""));
+                return info ? info.categorie === "salle" : !/^a\s*\d|^amphi/i.test(code);
+            });
+            if (petitesSalles.length >= 4 && effectifFiliere > 0 && maxCapaciteAmphi >= effectifFiliere) {
+                const moyParSalle = Math.round(effectifFiliere / locauxFiliere.length);
+                alertes.push({
+                    niveau: "BLEU",
+                    famille: "Qualité Affectation",
+                    type: "Fragmentation élevée",
+                    detail: "La filière " + filiereCode + " (" + effectifFiliere + " étudiants) est éclatée sur " + locauxFiliere.length + " locaux dont " + petitesSalles.length + " salles (moy. " + moyParSalle + " étud./salle), alors qu'un amphithéâtre disponible peut l'accueillir."
+                });
+            }
+
+            const occurrencesMatiere = new Map();
+            if (!matieresPlanifieesParFiliere.has(cleNivFilNorm)) {
+                matieresPlanifieesParFiliere.set(cleNivFilNorm, new Set());
+            }
+
+            examensOccupes.forEach(cellule => {
+                const matiereNom = String(
+                    cellule.matiereLibelle || cellule.matiere || cellule.matiereCode || cellule.intitule || "Matière non précisée"
+                ).trim();
+                const matiereNorm = normaliser(matiereNom);
+                const matiereCodeNorm = normaliser(cellule.matiereCode || "");
+
+                matieresPlanifieesParFiliere.get(cleNivFilNorm).add(matiereNorm);
+                if (matiereCodeNorm) matieresPlanifieesParFiliere.get(cleNivFilNorm).add(matiereCodeNorm);
+
+                const dateTxt = cellule.dateAffichage || "Date N/C";
+                const creneauTxt = (cellule.heureDebutAffichage || "") + "–" + (cellule.heureFinAffichage || "");
+                const cleCreneau = dateTxt + "||" + creneauTxt;
+                const dureeMin = parserDureeMinutes(cellule);
+
+                const locauxCellule = Array.isArray(cellule.locaux) && cellule.locaux.length > 0
+                    ? cellule.locaux.map(l => String(l).trim()).filter(Boolean)
+                    : locauxFiliere;
+
+                const descOccurrence = dateTxt + " (" + creneauTxt + ") — Locaux : " + (locauxCellule.join(", ") || "Aucun");
+                if (!occurrencesMatiere.has(matiereNorm)) {
+                    occurrencesMatiere.set(matiereNorm, { libelle: matiereNom, slots: [] });
+                }
+                occurrencesMatiere.get(matiereNorm).slots.push(descOccurrence);
+
+                if (!sallesParCreneau.has(cleCreneau)) sallesParCreneau.set(cleCreneau, new Set());
+                etudiantsParCreneau.set(cleCreneau, (etudiantsParCreneau.get(cleCreneau) || 0) + effectifFiliere);
+
+                const effectifParLocalDefaut = locauxCellule.length > 0
+                    ? Math.round(effectifFiliere / locauxCellule.length)
+                    : effectifFiliere;
+
+                locauxCellule.forEach(codeLocal => {
+                    const cleLocalNorm = codeLocal.replace(/\s+/g, "");
+                    sallesParCreneau.get(cleCreneau).add(cleLocalNorm);
+
+                    const cleSalleCreneau = cleLocalNorm + "||" + cleCreneau;
+                    if (!occupationParSalleCreneau.has(cleSalleCreneau)) {
+                        const infoSalle = mapCapacites.get(cleLocalNorm);
+                        occupationParSalleCreneau.set(cleSalleCreneau, {
+                            codeSalle: codeLocal,
+                            date: dateTxt,
+                            creneau: creneauTxt,
+                            effectifTotal: 0,
+                            capacite: infoSalle ? infoSalle.capacite : 0,
+                            groupes: []
+                        });
+                    }
+
+                    const effLocal = repMap.has(cleLocalNorm) ? repMap.get(cleLocalNorm) : effectifParLocalDefaut;
+                    const bloc = occupationParSalleCreneau.get(cleSalleCreneau);
+                    bloc.effectifTotal += effLocal;
+                    bloc.groupes.push({
+                        filiere: filiereCode,
+                        matiere: matiereNom,
+                        dureeMin
+                    });
+                });
+            });
+
+            const doublonsMatieres = [];
+            occurrencesMatiere.forEach(info => {
+                if (info.slots.length > 1) {
+                    nbRepetitionsMatiere++;
+                    doublonsMatieres.push('"' + info.libelle + '" (' + info.slots.length + " fois : " + info.slots.join(" ; ") + ")");
+                }
+            });
+
+            if (doublonsMatieres.length > 0) {
+                alertes.push({
+                    niveau: "ROUGE",
+                    famille: "Intégrité Calendrier",
+                    type: "Répétition de matière(s)",
+                    detail: 'Calendrier "' + nomCal + '" — La filière ' + filiereCode + " comporte " + doublonsMatieres.length + " matière(s) répétée(s) : " + doublonsMatieres.join(" | ") + "."
+                });
+            }
+        });
+
+        occurrencesFiliereDansCal.forEach(liste => {
+            if (liste.length > 1) {
+                nbRepetitionsFiliere++;
+                const nomFiliere = liste[0].filiereCode;
+                const resumeOcc = liste
+                    .map(o => "Entrée #" + o.index + " (" + o.nbExamens + " épreuve(s))")
+                    .join(" vs ");
+                alertes.push({
+                    niveau: "ROUGE",
+                    famille: "Intégrité Calendrier",
+                    type: "Répétition de filière",
+                    detail: 'Calendrier "' + nomCal + '" — La filière ' + nomFiliere + " apparaît " + liste.length + " fois dans ce même calendrier : " + resumeOcc + "."
+                });
+            }
+        });
+    });
+
+    if (Array.isArray(matieres)) {
+        const matieresSession = matieres.filter(m =>
+            correspondCritere(m, CHAMPS_MATIERES.annee, criteres.annee) &&
+            correspondCritere(m, CHAMPS_MATIERES.semestre, criteres.semestre) &&
+            correspondCritere(m, CHAMPS_MATIERES.regime, criteres.regime) &&
+            correspondCritere(m, CHAMPS_MATIERES.session, criteres.session)
+        );
+
+        const manquantesParFiliere = new Map();
+
+        matieresSession.forEach(m => {
+            const niv = String(lireChamp(m, CHAMPS_MATIERES.niveau) ?? "").trim();
 const fils = valeursTexte(lireChamp(m, CHAMPS_MATIERES.filiere));
 const codeM = String(lireChamp(m, CHAMPS_MATIERES.code) ?? "").trim();
 const libM = String(lireChamp(m, CHAMPS_MATIERES.libelle) ?? codeM ?? "").trim();
@@ -499,7 +519,7 @@ if (matieresPlanifieesParFiliere.has(cleNivFil)) {
 const planifiees = matieresPlanifieesParFiliere.get(cleNivFil);
 const estPlanifiee = planifiees.has(normaliser(libM)) || (codeM && planifiees.has(normaliser(codeM)));
 if (!estPlanifiee) {
-const cleAffichage = niv ? ${niv} - ${f} : f;
+const cleAffichage = niv ? (niv + " - " + f) : f;
 if (!manquantesParFiliere.has(cleAffichage)) {
 manquantesParFiliere.set(cleAffichage, new Set());
 }
@@ -514,11 +534,10 @@ alertes.push({
 niveau: "ROUGE",
 famille: "Complétude",
 type: "Oubli de matière",
-detail: Filière ${labelFiliere} — ${setMatieres.size} matière(s) de la maquette non programmée(s) dans le calendrier : ${[...setMatieres].join(", ")}.
+detail: "Filière " + labelFiliere + " — " + setMatieres.size + " matière(s) de la maquette non programmée(s) dans le calendrier : " + [...setMatieres].join(", ") + "."
 });
 });
 }
-// 3. AUDIT CAPACITÉ DES SALLES & COHABITATION (Sous-exploitation < 66 %, Modérée 66-75 %, Idéale 75-90 %, Durées décalées)
 let nbSallesIdeales = 0;
 let totalSallesEvaluees = 0;
 occupationParSalleCreneau.forEach(bloc => {
@@ -526,13 +545,13 @@ if (bloc.groupes.length > 1) {
 const dureesDistinctes = [...new Set(bloc.groupes.map(g => g.dureeMin).filter(d => d > 0))];
 if (dureesDistinctes.length > 1) {
 const detailsGroupes = bloc.groupes
-.map(g => ${g.filiere} (${g.matiere} : ${formaterDuree(g.dureeMin)}))
+.map(g => g.filiere + " (" + g.matiere + " : " + formaterDuree(g.dureeMin) + ")")
 .join(" vs ");
 alertes.push({
 niveau: "BLEU",
 famille: "Qualité Affectation",
 type: "Durées décalées",
-detail: Cohabitation en salle ${bloc.codeSalle} le ${bloc.date} (${bloc.creneau}) avec des durées différentes : ${detailsGroupes}.
+detail: "Cohabitation en salle " + bloc.codeSalle + " le " + bloc.date + " (" + bloc.creneau + ") avec des durées différentes : " + detailsGroupes + "."
 });
 }
 }
@@ -545,21 +564,20 @@ alertes.push({
 niveau: "ROUGE",
 famille: "Capacité & Flux",
 type: "Sous-exploitation (< 66 %)",
-detail: Salle ${bloc.codeSalle} (${bloc.date}, ${bloc.creneau}) occupée à ${taux}% (${bloc.effectifTotal}/${bloc.capacite} places — ${listeFil}). Regroupement ou salle plus petite conseillé.
+detail: "Salle " + bloc.codeSalle + " (" + bloc.date + ", " + bloc.creneau + ") occupée à " + taux + "% (" + bloc.effectifTotal + "/" + bloc.capacite + " places — " + listeFil + "). Regroupement ou salle plus petite conseillé."
 });
 } else if (taux >= 66 && taux < 75) {
 alertes.push({
 niveau: "BLEU",
 famille: "Capacité & Flux",
 type: "Occupation modérée (66 % – 75 %)",
-detail: Salle ${bloc.codeSalle} (${bloc.date}, ${bloc.creneau}) occupée à ${taux}% (${bloc.effectifTotal}/${bloc.capacite} places — ${listeFil}).
+detail: "Salle " + bloc.codeSalle + " (" + bloc.date + ", " + bloc.creneau + ") occupée à " + taux + "% (" + bloc.effectifTotal + "/" + bloc.capacite + " places — " + listeFil + ")."
 });
 } else if (taux >= 75 && taux <= 90) {
 nbSallesIdeales++;
 }
 }
 });
-// 4. AUDIT STATISTIQUE DES CRÉNEAUX (Saturation > 90 %, Pic > μ + 2σ, Tension μ + σ à μ + 2σ)
 const comptesLocauxParCreneau = [];
 sallesParCreneau.forEach((setLocaux, cleCreneau) => {
 const [dateTxt, creneauTxt] = cleCreneau.split("||");
@@ -573,7 +591,7 @@ alertes.push({
 niveau: "ROUGE",
 famille: "Capacité & Flux",
 type: "Saturation du parc (> 90 %)",
-detail: Créneau du ${dateTxt} (${creneauTxt}) : ${tauxParc}% de la capacité totale de la FSGF mobilisée (${nbEtudiants}/${capaciteTotaleParc} places).
+detail: "Créneau du " + dateTxt + " (" + creneauTxt + ") : " + tauxParc + "% de la capacité totale de la FSGF mobilisée (" + nbEtudiants + "/" + capaciteTotaleParc + " places)."
 });
 }
 }
@@ -594,21 +612,20 @@ alertes.push({
 niveau: "ROUGE",
 famille: "Statistique",
 type: "Pic de mobilisation (> μ + 2σ)",
-detail: Créneau du ${c.dateTxt} (${c.creneauTxt}) : ${c.nbLocaux} locaux ouverts, dépassant le seuil critique μ + 2σ (${seuilPic.toFixed(1)} locaux ; μ=${mu.toFixed(1)}, σ=${sigma.toFixed(1)}).
+detail: "Créneau du " + c.dateTxt + " (" + c.creneauTxt + ") : " + c.nbLocaux + " locaux ouverts, dépassant le seuil critique μ + 2σ (" + seuilPic.toFixed(1) + " locaux ; μ=" + mu.toFixed(1) + ", σ=" + sigma.toFixed(1) + ")."
 });
 } else if (sigma > 0 && c.nbLocaux > seuilTension) {
 alertes.push({
 niveau: "BLEU",
 famille: "Statistique",
 type: "Tension ressources (μ + σ à μ + 2σ)",
-detail: Créneau du ${c.dateTxt} (${c.creneauTxt}) : ${c.nbLocaux} locaux ouverts (entre μ + σ = ${seuilTension.toFixed(1)} et μ + 2σ = ${seuilPic.toFixed(1)}). Vigilance sur la surveillance.
+detail: "Créneau du " + c.dateTxt + " (" + c.creneauTxt + ") : " + c.nbLocaux + " locaux ouverts (entre μ + σ = " + seuilTension.toFixed(1) + " et μ + 2σ = " + seuilPic.toFixed(1) + "). Vigilance sur la surveillance."
 });
 } else {
 nbCreneauxLisses++;
 }
 });
 }
-// 5. ALERTES VERTES (Validation & Optimal)
 if (nbRepetitionsFiliere === 0 && nbRepetitionsMatiere === 0 && nbOublisMatiere === 0 && calendriersFiltres.length > 0) {
 alertes.push({
 niveau: "VERT",
@@ -622,7 +639,7 @@ alertes.push({
 niveau: "VERT",
 famille: "Validation",
 type: "Remplissage idéal (75 % – 90 %)",
-detail: ${nbSallesIdeales} affectation(s) salle/créneau sur ${totalSallesEvaluees} atteignent un taux d'occupation optimal entre 75% et 90%.
+detail: nbSallesIdeales + " affectation(s) salle/créneau sur " + totalSallesEvaluees + " atteignent un taux d'occupation optimal entre 75% et 90%."
 });
 }
 if (comptesLocauxParCreneau.length > 0 && nbCreneauxLisses === comptesLocauxParCreneau.length) {
@@ -630,7 +647,7 @@ alertes.push({
 niveau: "VERT",
 famille: "Validation",
 type: "Charge lissée (μ ± σ)",
-detail: Tous les créneaux (${comptesLocauxParCreneau.length}) respectent l'équilibre statistique (moyenne μ = ${mu.toFixed(1)} locaux/créneau, écart-type σ = ${sigma.toFixed(1)}).
+detail: "Tous les créneaux (" + comptesLocauxParCreneau.length + ") respectent l'équilibre statistique (moyenne μ = " + mu.toFixed(1) + " locaux/créneau, écart-type σ = " + sigma.toFixed(1) + ")."
 });
 }
 const ordreNiveau = { ROUGE: 0, BLEU: 1, VERT: 2 };
@@ -704,24 +721,30 @@ titre.style.cssText = "margin:0; color:#163A5F; font-size:1.3rem;";
 header.appendChild(titre);
 const badgeStats = document.createElement("span");
 badgeStats.style.cssText = "background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:5px 12px; border-radius:6px; font-size:13px; font-weight:600;";
-badgeStats.textContent = Statistiques créneaux : Moyenne μ = ${stats.mu} locaux | Écart-type σ = ${stats.sigma};
+badgeStats.textContent = "Statistiques créneaux : Moyenne μ = " + stats.mu + " locaux | Écart-type σ = " + stats.sigma;
 header.appendChild(badgeStats);
 zoneAlertes.appendChild(header);
 const barreFiltres = document.createElement("div");
 barreFiltres.className = "no-print";
 barreFiltres.style.cssText = "display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; padding:10px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;";
 const boutons = [
-{ filtre: "TOUS", label: Toutes (${alertes.length}), pastille: null },
-{ filtre: "ROUGE", label: Critiques (${stats.nbRouges}), pastille: "ROUGE" },
-{ filtre: "BLEU", label: À surveiller (${stats.nbBleus}), pastille: "BLEU" },
-{ filtre: "VERT", label: Optimales (${stats.nbVerts}), pastille: "VERT" }
+{ filtre: "TOUS", label: "Toutes (" + alertes.length + ")", pastille: null },
+{ filtre: "ROUGE", label: "Critiques (" + stats.nbRouges + ")", pastille: "ROUGE" },
+{ filtre: "BLEU", label: "À surveiller (" + stats.nbBleus + ")", pastille: "BLEU" },
+{ filtre: "VERT", label: "Optimales (" + stats.nbVerts + ")", pastille: "VERT" }
 ];
 boutons.forEach((b, idx) => {
 const btn = document.createElement("button");
 btn.type = "button";
 btn.className = "btn-filtre-alerte" + (idx === 0 ? " actif" : "");
 btn.dataset.filtre = b.filtre;
-btn.innerHTML = (b.pastille ? <span class="pastille-alerte pastille-${b.pastille}" style="margin-right:0;"></span> : "") + echapperHTML(b.label);
+if (b.pastille) {
+const dot = document.createElement("span");
+dot.className = "pastille-alerte pastille-" + b.pastille;
+dot.style.marginRight = "0";
+btn.appendChild(dot);
+}
+btn.appendChild(document.createTextNode(b.label));
 barreFiltres.appendChild(btn);
 });
 zoneAlertes.appendChild(barreFiltres);
@@ -729,24 +752,53 @@ const wrapper = document.createElement("div");
 wrapper.style.cssText = "overflow-x:auto; border-radius:8px; border:1px solid #94a3b8; box-shadow:0 2px 6px rgba(15,23,42,0.05);";
 const table = document.createElement("table");
 table.id = "tableAlertesRecap";
-table.innerHTML = `
-NiveauFamilleType d'alerteDétails et diagnostic`;
+const thead = document.createElement("thead");
+const trHead = document.createElement("tr");
+[
+{ txt: "Niveau", w: "130px" },
+{ txt: "Famille", w: "175px" },
+{ txt: "Type d'alerte", w: "220px" },
+{ txt: "Détails et diagnostic", w: "" }
+].forEach(col => {
+const th = document.createElement("th");
+th.textContent = col.txt;
+if (col.w) th.style.width = col.w;
+trHead.appendChild(th);
+});
+thead.appendChild(trHead);
+table.appendChild(thead);
 const tbody = document.createElement("tbody");
 const libellesNiveau = { ROUGE: "Critique", BLEU: "Attention", VERT: "Optimal" };
-const couleursBadge = {
-ROUGE: "background:#fee2e2; color:#991b1b;",
-BLEU: "background:#dbeafe; color:#1e40af;",
-VERT: "background:#dcfce7; color:#166534;"
+const stylesBadge = {
+ROUGE: { bg: "#fee2e2", color: "#991b1b" },
+BLEU: { bg: "#dbeafe", color: "#1e40af" },
+VERT: { bg: "#dcfce7", color: "#166534" }
 };
 alertes.forEach(alerte => {
 const tr = document.createElement("tr");
 tr.dataset.niveau = alerte.niveau;
-tr.innerHTML = `
-${libellesNiveau[alerte.niveau]}
-${echapperHTML(alerte.famille)}
-${echapperHTML(alerte.type)}
-${echapperHTML(alerte.detail)}
-`;
+const tdNiv = document.createElement("td");
+tdNiv.style.fontWeight = "700";
+const spanBadge = document.createElement("span");
+spanBadge.style.cssText = "display:inline-flex; align-items:center; padding:3px 10px; border-radius:12px; font-size:12.5px; background:" + stylesBadge[alerte.niveau].bg + "; color:" + stylesBadge[alerte.niveau].color + ";";
+const dot = document.createElement("span");
+dot.className = "pastille-alerte pastille-" + alerte.niveau;
+spanBadge.appendChild(dot);
+spanBadge.appendChild(document.createTextNode(libellesNiveau[alerte.niveau]));
+tdNiv.appendChild(spanBadge);
+const tdFam = document.createElement("td");
+tdFam.style.cssText = "font-weight:600; color:#475569;";
+tdFam.textContent = alerte.famille;
+const tdType = document.createElement("td");
+tdType.style.cssText = "font-weight:700; color:#0f172a;";
+tdType.textContent = alerte.type;
+const tdDet = document.createElement("td");
+tdDet.style.color = "#1e293b";
+tdDet.textContent = alerte.detail;
+tr.appendChild(tdNiv);
+tr.appendChild(tdFam);
+tr.appendChild(tdType);
+tr.appendChild(tdDet);
 tbody.appendChild(tr);
 });
 table.appendChild(tbody);
