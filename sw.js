@@ -1,4 +1,4 @@
-const CACHE_NAME = 'examens-fsgf-v2';
+const CACHE_NAME = 'examens-fsgf-v3';
 
 const ASSETS_TO_CACHE = [
     './',
@@ -25,14 +25,10 @@ const ASSETS_TO_CACHE = [
     './admin/import-donnees.js',
     './admin/impression-calendrier.js',
     './admin/recap.js',
-    './admin/siad.js',
-
-    // Dossier data (nom réel sur GitHub)
-    './data/parametrage_examens.xlsx',
-    './data/salles_amphis.xlsx'
+    './admin/siad.js'
 ];
 
-// 1. Installation : mise en cache des fichiers
+// 1. Installation : mise en cache des fichiers statiques uniquement
 self.addEventListener('install', (event) => {
     self.skipWaiting();
     event.waitUntil(
@@ -42,7 +38,7 @@ self.addEventListener('install', (event) => {
     );
 });
 
-// 2. Activation : nettoyage des anciens caches
+// 2. Activation : suppression immédiate des anciens caches (v1, v2...)
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
@@ -50,23 +46,30 @@ self.addEventListener('activate', (event) => {
                 keys.filter((key) => key !== CACHE_NAME)
                     .map((key) => caches.delete(key))
             );
-        })
+        }).then(() => self.clients.claim())
     );
 });
 
 // 3. Interception des requêtes
 self.addEventListener('fetch', (event) => {
-    // Ignore les requêtes Firestore/Google APIs (gérées par le cache Firestore)
-    if (event.request.method !== 'GET' || 
-        event.request.url.includes('https://googleapis.com') || 
-        event.request.url.includes('https://googleapis.com')) {
+    const url = event.request.url;
+
+    // Ne JAMAIS mettre en cache Firestore, Google APIs ou les fichiers Excel (.xlsx)
+    if (
+        event.request.method !== 'GET' ||
+        url.includes('googleapis.com') ||
+        url.includes('gstatic.com') ||
+        url.includes('firebase') ||
+        url.includes('.xlsx')
+    ) {
         return;
     }
 
+    // Stratégie Network-First pour le code de l'application
     event.respondWith(
         fetch(event.request)
             .then((response) => {
-                if (response && response.status === 200) {
+                if (response && response.status === 200 && response.type === 'basic') {
                     const responseClone = response.clone();
                     caches.open(CACHE_NAME).then((cache) => {
                         cache.put(event.request, responseClone);
@@ -74,8 +77,6 @@ self.addEventListener('fetch', (event) => {
                 }
                 return response;
             })
-            .catch(() => {
-                return caches.match(event.request);
-            })
+            .catch(() => caches.match(event.request))
     );
 });
