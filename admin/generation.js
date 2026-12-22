@@ -4291,3 +4291,56 @@ document.addEventListener("click", async function (evenement) {
     }
 });
 
+/* =====================================================
+   VIDER LA COLLECTION FIRESTORE "matieres"
+   (Sans supprimer la collection du code)
+===================================================== */
+
+document.addEventListener("click", async function (evenement) {
+    const bouton = evenement.target.closest("#btnViderCollectionMatieres");
+    if (!bouton) return;
+
+    const confirmation1 = confirm(
+        "⚠️ ATTENTION : Vous allez vider définitivement TOUS les documents de la collection 'matieres' dans Firestore.\n\nVoulez-vous continuer ?"
+    );
+    if (!confirmation1) return;
+
+    const motCle = prompt("Pour confirmer le vidage des matières, tapez exactement : VIDER");
+    if (motCle !== "VIDER") {
+        alert("Opération annulée.");
+        return;
+    }
+
+    const texteOriginal = bouton.textContent;
+    bouton.disabled = true;
+    bouton.textContent = "⏳ Vidage en cours...";
+
+    try {
+        const snap = await getDocs(collection(db, "matieres"));
+
+        if (snap.empty) {
+            alert("ℹ️ La collection 'matieres' est déjà vide.");
+            return;
+        }
+
+        const docs = snap.docs;
+        for (let i = 0; i < docs.length; i += 450) {
+            const batch = writeBatch(db);
+            docs.slice(i, i + 450).forEach(d => batch.delete(d.ref));
+            await batch.commit();
+        }
+
+        // Vider aussi les matières en mémoire dans le moteur
+        donneesGeneration.matieres = [];
+
+        console.log(`✅ ${docs.length} document(s) supprimé(s) de la collection 'matieres'.`);
+        alert(`✅ Collection 'matieres' vidée avec succès (${docs.length} document(s) supprimé(s)).`);
+
+    } catch (erreur) {
+        console.error("❌ Erreur lors du vidage des matières :", erreur);
+        alert("❌ Erreur lors du vidage : " + erreur.message);
+    } finally {
+        bouton.disabled = false;
+        bouton.textContent = texteOriginal;
+    }
+});
