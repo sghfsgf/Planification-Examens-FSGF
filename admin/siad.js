@@ -1115,7 +1115,7 @@ function construireTableauSIAD(
     if (!creneaux.length) {
         return `
             <h3 class="siad-section-titre">
-                ${echapperSIAD(titre)}
+               ${titre}
             </h3>
             <p class="siad-message">
                 Aucun créneau trouvé pour cette session.
@@ -1131,6 +1131,7 @@ function construireTableauSIAD(
         );
 
         if (!groupe) {
+
             groupe = {
                 date: creneau.date,
                 creneaux: []
@@ -1144,7 +1145,7 @@ function construireTableauSIAD(
 
     let html = `
         <h3 class="siad-section-titre">
-            ${echapperSIAD(titre)}
+            ${titre}
         </h3>
 
         <div class="siad-table-wrapper">
@@ -1266,7 +1267,13 @@ function afficherSIAD() {
 
     codesInconnusSIAD.clear();
 
-        const donnees = construireDonneesSIAD(calendriers);
+    const donnees = construireDonneesSIAD(calendriers);
+
+    // Style badge orangé foncé pour les statistiques
+    const styleBadgeStats =
+        'display: inline-block; margin-left: 8px; padding: 3px 10px; ' +
+        'background-color: #FFF7ED; color: #C2410C; border: 1px solid #FDBA74; ' +
+        'border-radius: 6px; font-size: 14px; font-weight: 700;';
 
     // Calcul de la moyenne et de l'écart-type par créneau pour le volet Examens
     const totauxParCreneauExamens = donnees.creneaux.map(
@@ -1284,8 +1291,11 @@ function afficherSIAD() {
         const ecartTypeExamens = Math.sqrt(varianceExamens);
 
         titreVoletExamens =
-            `📅 Examens : Moyenne par Créneau = ${moyenneExamens.toFixed(2).replace(".", ",")} ; ` +
-            `Écart-type = ${ecartTypeExamens.toFixed(2).replace(".", ",")}`;
+            `📅 Examens ` +
+            `<span style="${styleBadgeStats}">` +
+            `Moyenne par Créneau = ${moyenneExamens.toFixed(2).replace(".", ",")} ; ` +
+            `Écart-type = ${ecartTypeExamens.toFixed(2).replace(".", ",")}` +
+            `</span>`;
     }
 
     // Le tableau Examens compte les matières programmées,
@@ -1305,11 +1315,7 @@ function afficherSIAD() {
         cle => donnees.examens.get(cle)?.total || 0
     );
 
-
-    // Le tableau des locaux compte les locaux distincts
-    // dont l'affectation a été retrouvée pour chaque créneau.
-   
-       // -----------------------------------------
+    // -----------------------------------------
     // TABLEAU DES LOCAUX : VALEURS PONDÉRÉES
     // -----------------------------------------
 
@@ -1333,7 +1339,7 @@ function afficherSIAD() {
     const nbCreneauxLocaux = totauxPondParCreneau.length;
     const totalGlobalPond = totauxPondParCreneau.reduce((acc, v) => acc + v, 0);
 
-    let titreVoletLocaux = "🏫 Utilisation pondérée des salles et amphithéâtres";
+    let titreVoletLocaux = "🏫 Besoin en surveillants (pondéré)";
     if (nbCreneauxLocaux > 0) {
         const moyenneSurveillants = totalGlobalPond / nbCreneauxLocaux;
         const varianceSurveillants =
@@ -1342,9 +1348,13 @@ function afficherSIAD() {
         const ecartTypeSurveillants = Math.sqrt(varianceSurveillants);
 
         titreVoletLocaux =
-            `🏫 Besoin en surveillants (pondéré) : Moyenne par Créneau = ${moyenneSurveillants.toFixed(2).replace(".", ",")} ; ` +
-            `Écart-type = ${ecartTypeSurveillants.toFixed(2).replace(".", ",")}`;
+            `🏫 Besoin en surveillants (pondéré) ` +
+            `<span style="${styleBadgeStats}">` +
+            `Moyenne par Créneau = ${moyenneSurveillants.toFixed(2).replace(".", ",")} ; ` +
+            `Écart-type = ${ecartTypeSurveillants.toFixed(2).replace(".", ",")}` +
+            `</span>`;
     }
+
 
     const tableauLocaux = construireTableauSIAD(
         titreVoletLocaux,
