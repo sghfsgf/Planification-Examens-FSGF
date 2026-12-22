@@ -806,6 +806,7 @@ const style = document.createElement("style");
 style.id = "styleAlertesRecapFSGF";
 style.textContent =
 ".pastille-alerte { display: inline-block; width: 13px; height: 13px; border-radius: 50%; vertical-align: middle; margin-right: 7px; }" +
+".pastille-JAUNE { background-color: #eab308; box-shadow: 0 0 7px rgba(234, 179, 8, 0.85); }" +
 ".pastille-ROUGE { background-color: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.75); }" +
 ".pastille-BLEU  { background-color: #3b82f6; box-shadow: 0 0 7px rgba(59, 130, 246, 0.75); }" +
 ".pastille-VERT  { background-color: #22c55e; box-shadow: 0 0 7px rgba(34, 197, 94, 0.75); }" +
@@ -818,6 +819,7 @@ style.textContent =
 "#tableAlertesRecap tbody tr:nth-child(even) { background-color: #f8fafc; }";
 document.head.appendChild(style);
 }
+
 const annee = selectAnneeRecap?.value;
 const semestre = selectSemestreRecap?.value;
 const regime = selectRegimeRecap?.value;
@@ -857,6 +859,7 @@ barreFiltres.className = "no-print";
 barreFiltres.style.cssText = "display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; padding:10px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;";
 const boutons = [
 { filtre: "TOUS", label: "Toutes (" + alertes.length + ")", pastille: null },
+{ filtre: "JAUNE", label: "Libres (" + stats.nbJaunes + ")", pastille: "JAUNE" },
 { filtre: "ROUGE", label: "Critiques (" + stats.nbRouges + ")", pastille: "ROUGE" },
 { filtre: "BLEU", label: "À surveiller (" + stats.nbBleus + ")", pastille: "BLEU" },
 { filtre: "VERT", label: "Optimales (" + stats.nbVerts + ")", pastille: "VERT" }
