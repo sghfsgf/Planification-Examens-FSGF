@@ -766,6 +766,16 @@ occupationParSalleCreneau.forEach(bloc => {
     });
 });
 
+const nbPairesComplementaires = alertes.filter(a => a.niveau === "JAUNE").length;
+if (nbPairesComplementaires === 0 && totalCreneauxSession > 0) {
+    alertes.push({
+        niveau: "JAUNE",
+        famille: "Optimisation Locaux",
+        type: "Locaux complémentaires (0 conflit)",
+        detail: "Aucune paire de salles ou d'amphis fusionnable détectée : chaque local exploité possède des créneaux propres non redondants."
+    });
+}
+
 const ordreNiveau = { JAUNE: 0, ROUGE: 1, BLEU: 2, VERT: 3 };
 alertes.sort((a, b) => ordreNiveau[a.niveau] - ordreNiveau[b.niveau]);
 return {
@@ -773,7 +783,7 @@ alertes,
 stats: {
 mu: Number(mu.toFixed(2)),
 sigma: Number(sigma.toFixed(2)),
-nbJaunes: alertes.filter(a => a.niveau === "JAUNE").length,
+nbJaunes: nbPairesComplementaires,
 nbRouges: alertes.filter(a => a.niveau === "ROUGE").length,
 nbBleus: alertes.filter(a => a.niveau === "BLEU").length,
 nbVerts: alertes.filter(a => a.niveau === "VERT").length
