@@ -852,92 +852,104 @@ document.getElementById('nom-enseignant-depot').value = '';
 peindre();
 render();
 }
-function toExcel() {
-if (!reg.length) return alert("Aucun dépôt dans le registre.");
-const bordureFine = {
-top: { style: "thin", color: { rgb: "000000" } },
-bottom: { style: "thin", color: { rgb: "000000" } },
-left: { style: "thin", color: { rgb: "000000" } },
-right: { style: "thin", color: { rgb: "000000" } }
-};
-const styleTitre = {
-font: { bold: true, sz: 13, color: { rgb: "1E5A8A" } },
-alignment: { horizontal: "center", vertical: "center" }
-};
-const styleSousTitre = {
-font: { italic: true, sz: 10, color: { rgb: "475569" } },
-alignment: { horizontal: "center", vertical: "center" }
-};
-const styleEntete = {
-font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
-fill: { fgColor: { rgb: "1E5A8A" } },
-alignment: { horizontal: "center", vertical: "center", wrapText: true },
-border: bordureFine
-};
-const styleCelluleCentre = {
-font: { sz: 10, color: { rgb: "000000" } },
-alignment: { horizontal: "center", vertical: "center", wrapText: true },
-border: bordureFine
-};
-const styleCelluleGauche = {
-font: { sz: 10, color: { rgb: "000000" } },
-alignment: { horizontal: "left", vertical: "center", wrapText: true },
-border: bordureFine
-};
-const dateExport = new Date().toLocaleString('fr-FR');
-const lignes = [
-[{ v: "FACULTÉ DES SCIENCES DE GAFSA — REGISTRE DU SERVICE DES TIRAGES", s: styleTitre }],
-[{ v: "Édité le : " + dateExport, s: styleSousTitre }],
-[],
-[
-{ v: "N°", s: styleEntete },
-{ v: "Enseignant déposant", s: styleEntete },
-{ v: "Date & Heure dépôt", s: styleEntete },
-{ v: "Niveau", s: styleEntete },
-{ v: "Filière", s: styleEntete },
-{ v: "Matière", s: styleEntete },
-{ v: "Créneau", s: styleEntete },
-{ v: "Date examen", s: styleEntete },
-{ v: "Statut", s: styleEntete }
-]
-];
-reg.forEach((x, idx) => {
-lignes.push([
-{ v: reg.length - idx, s: styleCelluleCentre },
-{ v: x.ens, s: styleCelluleGauche },
-{ v: x.depot, s: styleCelluleCentre },
-{ v: x.niv, s: styleCelluleCentre },
-{ v: x.fil, s: styleCelluleCentre },
-{ v: x.mat, s: styleCelluleGauche },
-{ v: x.cren, s: styleCelluleCentre },
-{ v: x.date, s: styleCelluleCentre },
-{ v: "Déposé", s: styleCelluleCentre }
-]);
-});
-const ws = XLSX.utils.aoa_to_sheet(lignes);
-ws['!merges'] = [
-{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
-{ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
-];
-ws['!cols'] = [
-{ wch: 6 },
-{ wch: 26 },
-{ wch: 22 },
-{ wch: 10 },
-{ wch: 16 },
-{ wch: 32 },
-{ wch: 16 },
-{ wch: 24 },
-{ wch: 12 }
-];
-ws['!rows'] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
-const wb = XLSX.utils.book_new();
-XLSX.utils.book_append_sheet(wb, ws, "Registre_Tirages");
-const dateFichier = new Date().toLocaleDateString('fr-FR').split('/').join('-');
-XLSX.writeFile(wb, Registre_Tirages_FSGF_${dateFichier}.xlsx);
-}
+    function toExcel() {
+        if (!reg.length) return alert("Aucun dépôt dans le registre.");
+
+        const bordureFine = {
+            top: { style: "thin", color: { rgb: "000000" } },
+            bottom: { style: "thin", color: { rgb: "000000" } },
+            left: { style: "thin", color: { rgb: "000000" } },
+            right: { style: "thin", color: { rgb: "000000" } }
+        };
+
+        const styleTitre = {
+            font: { bold: true, sz: 13, color: { rgb: "1E5A8A" } },
+            alignment: { horizontal: "center", vertical: "center" }
+        };
+
+        const styleSousTitre = {
+            font: { italic: true, sz: 10, color: { rgb: "475569" } },
+            alignment: { horizontal: "center", vertical: "center" }
+        };
+
+        const styleEntete = {
+            font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+            fill: { fgColor: { rgb: "1E5A8A" } },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true },
+            border: bordureFine
+        };
+
+        const styleCelluleCentre = {
+            font: { sz: 10, color: { rgb: "000000" } },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true },
+            border: bordureFine
+        };
+
+        const styleCelluleGauche = {
+            font: { sz: 10, color: { rgb: "000000" } },
+            alignment: { horizontal: "left", vertical: "center", wrapText: true },
+            border: bordureFine
+        };
+
+        const dateExport = new Date().toLocaleString('fr-FR');
+        const lignes = new Array();
+        lignes.push([{ v: "FACULTÉ DES SCIENCES DE GAFSA — REGISTRE DU SERVICE DES TIRAGES", s: styleTitre }]);
+        lignes.push([{ v: "Édité le : " + dateExport, s: styleSousTitre }]);
+        lignes.push(new Array());
+        lignes.push([
+            { v: "N°", s: styleEntete },
+            { v: "Enseignant déposant", s: styleEntete },
+            { v: "Date & Heure dépôt", s: styleEntete },
+            { v: "Niveau", s: styleEntete },
+            { v: "Filière", s: styleEntete },
+            { v: "Matière", s: styleEntete },
+            { v: "Créneau", s: styleEntete },
+            { v: "Date examen", s: styleEntete },
+            { v: "Statut", s: styleEntete }
+        ]);
+
+        reg.forEach((x, idx) => {
+            lignes.push([
+                { v: reg.length - idx, s: styleCelluleCentre },
+                { v: x.ens, s: styleCelluleGauche },
+                { v: x.depot, s: styleCelluleCentre },
+                { v: x.niv, s: styleCelluleCentre },
+                { v: x.fil, s: styleCelluleCentre },
+                { v: x.mat, s: styleCelluleGauche },
+                { v: x.cren, s: styleCelluleCentre },
+                { v: x.date, s: styleCelluleCentre },
+                { v: "Déposé", s: styleCelluleCentre }
+            ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(lignes);
+
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+        ];
+
+        ws['!cols'] = [
+            { wch: 6 },
+            { wch: 26 },
+            { wch: 22 },
+            { wch: 10 },
+            { wch: 16 },
+            { wch: 32 },
+            { wch: 16 },
+            { wch: 24 },
+            { wch: 12 }
+        ];
+
+        ws['!rows'] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Registre_Tirages");
+        const dateFichier = new Date().toLocaleDateString('fr-FR').split('/').join('-');
+        XLSX.writeFile(wb, 'Registre_Tirages_FSGF_' + dateFichier + '.xlsx');
+    }
+
 })();
 </script>
 </body>
 </html>
-
