@@ -4293,11 +4293,10 @@ document.addEventListener("click", async function (evenement) {
 
 /* =====================================================
    VIDER LA COLLECTION FIRESTORE "matieres"
-   (Sans supprimer la collection du code)
 ===================================================== */
 
 document.addEventListener("click", async function (evenement) {
-    const bouton = evenement.target.closest("#btnViderCollectionMatieres");
+    const bouton = evenement.target.closest("#btnViderMatieres, #btnViderCollectionMatieres");
     if (!bouton) return;
 
     const confirmation1 = confirm(
@@ -4330,12 +4329,8 @@ document.addEventListener("click", async function (evenement) {
             await batch.commit();
         }
 
-        // Vider aussi les matières en mémoire dans le moteur
         donneesGeneration.matieres = [];
-
-        console.log(`✅ ${docs.length} document(s) supprimé(s) de la collection 'matieres'.`);
         alert(`✅ Collection 'matieres' vidée avec succès (${docs.length} document(s) supprimé(s)).`);
-
     } catch (erreur) {
         console.error("❌ Erreur lors du vidage des matières :", erreur);
         alert("❌ Erreur lors du vidage : " + erreur.message);
