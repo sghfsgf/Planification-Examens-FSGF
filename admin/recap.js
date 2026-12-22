@@ -1227,8 +1227,8 @@ tdLoc.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:le
                 return '<span style="display:inline-block; margin:2px 6px 2px 0; padding:3px 10px; border-radius:12px; background:' + bg + '; border:1px solid ' + border + '; color:' + color + '; font-weight:600; font-size:13px;">' + label + '</span>';
             }).join(" ");
         }
-
-}
+     }
+  }                     
 tr.appendChild(tdNiv);
 tr.appendChild(tdFil);
 tr.appendChild(tdEff);
