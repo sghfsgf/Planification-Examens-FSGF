@@ -151,18 +151,31 @@ function initialiserApplicationPublique() {
     }
 
 
-    // =====================================================
-    // 6. FORMATAGE DES DATES (FIRESTORE TIMESTAMP, ISO OU JJ/MM/AAAA)
+     // =====================================================
+    // 6. FORMATAGE DES DATES (EXCEL SERIAL, FIRESTORE TIMESTAMP, ISO OU JJ/MM/AAAA)
     // =====================================================
 
     function formaterDateSession(val) {
-        if (!val) return "";
+        if (val === null || val === undefined || val === "") return "";
 
+        // 1. Si c'est un Timestamp Firestore
         if (typeof val === "object" && typeof val.toDate === "function") {
             const d = val.toDate();
             return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
         }
 
+        // 2. Si c'est un numéro de série Excel (ex: 46391) ou une chaîne numérique
+        const num = Number(val);
+        if (!Number.isNaN(num) && num > 20000 && num < 100000) {
+            // Conversion standard Excel (base 30/12/1899 en UTC pour éviter tout décalage horaire)
+            const dateUTC = new Date(Math.round((num - 25569) * 86400 * 1000));
+            const j = String(dateUTC.getUTCDate()).padStart(2, "0");
+            const m = String(dateUTC.getUTCMonth() + 1).padStart(2, "0");
+            const a = dateUTC.getUTCFullYear();
+            return `${j}/${m}/${a}`;
+        }
+
+        // 3. Si c'est une chaîne au format ISO (AAAA-MM-JJ)
         const str = String(val).trim();
         if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
             const [a, m, j] = str.substring(0, 10).split("-");
