@@ -588,16 +588,9 @@
         btnX.style.cssText = 'background:#1e5a8a;color:#fff;border:none;padding:8px 14px;border-radius:6px;margin-bottom:10px;cursor:pointer;';
         btnX.onclick = toExcel;
 
-        const wrap = document.createElement('div'); wrap.className = 'tableau-conteneur';
-        const tbl = document.createElement('table');
-        const thr = tbl.createTHead().insertRow();
-        ['Enseignant','Dépôt','Niveau','Filière','Matière','Créneau','Date','Action'].forEach(t => {
-            const th = document.createElement('th'); th.textContent = t; thr.appendChild(th);
-        });
-        const tb = tbl.createTBody(); tb.id = 'liste-matieres-depot';
-        wrap.appendChild(tbl);
-
-        const form = document.createElement('div'); form.className = 'formulaire-depot-tirage';
+         const form = document.createElement('div');
+        form.className = 'formulaire-depot-tirage';
+        form.style.marginBottom = '12px';
 
         // Liste d'auto-complétion des enseignants déjà enregistrés
         const dl = document.createElement('datalist');
@@ -620,7 +613,43 @@
 
         form.append(dl, inp, bOk, bAn);
 
-        pan.append(h3, btnX, wrap, form);
+        // Barre d'outils (Export Excel + Recherche instantanée dans le registre)
+        const barreOutils = document.createElement('div');
+        barreOutils.style.cssText = 'display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px;';
+
+        const inpRecherche = document.createElement('input');
+        inpRecherche.type = 'search';
+        inpRecherche.id = 'recherche-registre-tirage';
+        inpRecherche.placeholder = '🔍 Filtrer le registre (enseignant, matière, niveau...)';
+        inpRecherche.style.cssText = 'padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; min-width:280px; font-size:13.5px;';
+        inpRecherche.oninput = () => {
+            const q = inpRecherche.value.trim().toLowerCase();
+            const tbEl = document.getElementById('liste-matieres-depot');
+            if (!tbEl) return;
+            Array.from(tbEl.rows).forEach(tr => {
+                if (tr.style.background === 'rgb(254, 249, 195)') return;
+                tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        };
+
+        barreOutils.append(btnX, inpRecherche);
+
+        const wrap = document.createElement('div');
+        wrap.className = 'tableau-conteneur';
+        wrap.style.cssText = 'max-height: 360px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px;';
+
+        const tbl = document.createElement('table');
+        const thr = tbl.createTHead().insertRow();
+        ['Enseignant','Dépôt','Niveau','Filière','Matière','Créneau','Date','Action'].forEach(t => {
+            const th = document.createElement('th');
+            th.textContent = t;
+            th.style.cssText = 'position: sticky; top: 0; z-index: 2;';
+            thr.appendChild(th);
+        });
+        const tb = tbl.createTBody(); tb.id = 'liste-matieres-depot';
+        wrap.appendChild(tbl);
+        pan.append(h3, form, barreOutils, wrap);
+        
         zone.insertAdjacentElement('afterend', pan);
 
         const cal = document.getElementById('tableauCalendrier');
