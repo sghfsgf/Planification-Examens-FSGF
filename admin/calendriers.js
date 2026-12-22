@@ -2418,7 +2418,7 @@ alert("❌ Erreur lors de l'ajout : " + erreur.message);
 
             try {
                 const { getFirestore, doc, deleteDoc } = await import(
-                    "https://gstatic.com"
+                   "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js"
                 );
                 const { app } = await import("../firebase-config.js");
                 const db = getFirestore(app);
