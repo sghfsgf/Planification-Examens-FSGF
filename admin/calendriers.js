@@ -2423,16 +2423,21 @@ alert("❌ Erreur lors de l'ajout : " + erreur.message);
                 const { app } = await import("../firebase-config.js");
                 const db = getFirestore(app);
 
-                // 1. Supprimer le document ciblé dans Firestore
+                               // 1. Supprimer le document ciblé dans Firestore
                 await deleteDoc(doc(db, "calendriers", idCalendrier));
 
-                // 2. Supprimer l'entrée correspondante dans localStorage
+                // 2. Nettoyer toutes les entrées correspondantes dans localStorage
                 try {
                     const cache = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
-                    if (cache[idCalendrier]) {
-                        delete cache[idCalendrier];
-                        localStorage.setItem("calendriersFSGF", JSON.stringify(cache));
-                    }
+                    Object.keys(cache).forEach((cle) => {
+                        if (
+                            cle === idCalendrier ||
+                            (cle.includes(`_${niveau}_`) && cle.endsWith(`_${sessionCode}`))
+                        ) {
+                            delete cache[cle];
+                        }
+                    });
+                    localStorage.setItem("calendriersFSGF", JSON.stringify(cache));
                 } catch (_) { /* ignore */ }
 
                 // 3. Réinitialiser l'affichage et l'état mémoire si ce calendrier était affiché
