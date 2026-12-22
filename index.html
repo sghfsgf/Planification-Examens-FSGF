@@ -984,5 +984,66 @@ render();
 
 })();
 </script>
+
+    <script>
+(function() {
+    function afficherStatsBandeauTirage() {
+        const bandeau = document.getElementById('bandeau-info-tirage');
+        if (!bandeau) return;
+
+        // Créer ou récupérer le span du texte + stats
+        let spanTop = document.getElementById('texte-compteur-tirage');
+        if (!spanTop) {
+            const btnReset = bandeau.querySelector('.btn-reset-tirage');
+            spanTop = document.createElement('span');
+            spanTop.id = 'texte-compteur-tirage';
+            bandeau.innerHTML = '';
+            bandeau.appendChild(spanTop);
+            if (btnReset) bandeau.appendChild(btnReset);
+        }
+
+        bandeau.style.setProperty('flex-wrap', 'wrap', 'important');
+        bandeau.style.setProperty('height', 'auto', 'important');
+        bandeau.style.setProperty('overflow', 'visible', 'important');
+
+        const reg = JSON.parse(localStorage.getItem('fsgf_fiches_validees') || '[]');
+        const jaunes = JSON.parse(localStorage.getItem('fsgf_depots_tirage') || '[]');
+
+        const comptes = { L1: 0, L2: 0, L3: 0, MP: 0, MR: 0 };
+        const idsDejaComptes = new Set();
+
+        reg.forEach(x => {
+            const n = String(x.niv || '').trim().toUpperCase();
+            if (Object.prototype.hasOwnProperty.call(comptes, n)) comptes[n]++;
+            if (x.id) idsDejaComptes.add(x.id);
+        });
+
+        jaunes.forEach(id => {
+            if (!idsDejaComptes.has(id)) {
+                const n = String(id).split('_')[0].trim().toUpperCase();
+                if (Object.prototype.hasOwnProperty.call(comptes, n)) comptes[n]++;
+            }
+        });
+
+        spanTop.innerHTML =
+            '🖨️ MODE TIRAGES : Cliquez sur les matières à déposer (vous pouvez changer de niveau L1/L2/L3 avant de valider) : ' +
+            '<span style="display:inline-block; margin-left:6px; padding:3px 10px; background-color:#FFF7ED; color:#C2410C; border:1px solid #FDBA74; border-radius:6px; font-weight:700;">' +
+            'L1 : ' + comptes.L1 + ' ; L2 : ' + comptes.L2 + ' ; L3 : ' + comptes.L3 + ' ; MP : ' + comptes.MP + ' ; MR : ' + comptes.MR + ' sujets déposés' +
+            '</span>';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        afficherStatsBandeauTirage();
+        const tb = document.getElementById('liste-matieres-depot');
+        if (tb) {
+            new MutationObserver(afficherStatsBandeauTirage).observe(tb, { childList: true });
+        }
+        document.getElementById('btnMenuServiceTirages')?.addEventListener('click', () => {
+            setTimeout(afficherStatsBandeauTirage, 50);
+        });
+    });
+})();
+</script>
+
 </body>
 </html>
