@@ -790,68 +790,75 @@ document.getElementById('nom-enseignant-depot').value = '';
 peindre();
 render();
 }
-function valider() {
-const ens = document.getElementById('nom-enseignant-depot').value.trim();
-if (!ens) return alert("Saisissez ou choisissez le nom de l'enseignant.");
-if (!sel.length) return alert("Sélectionnez au moins une matière.");
-const maintenant = new Date();
-const depot = maintenant.toLocaleString('fr-FR');
-const jourEnCours = dateJourStr(maintenant);
-sel.forEach(x => {
-if (!jaunes.includes(x.id)) jaunes.push(x.id);
-reg.unshift({
-id: x.id,
-ens,
-depot,
-jourDepot: jourEnCours,
-niv: x.niv,
-fil: x.fil,
-mat: x.mat,
-cren: x.cren,
-date: x.date
-});
-});
-localStorage.setItem('fsgf_depots_tirage', JSON.stringify(jaunes));
-localStorage.setItem('fsgf_fiches_validees', JSON.stringify(reg));
-// Regrouper TOUS les dépôts de cet enseignant effectués à la DATE DU JOUR EN COURS
-// (ex: L2 + L3 déposés le Jour 2, sans mélanger le L1 déposé le Jour 1)
-const depotsDuJourEnseignant = reg
-.filter(r => {
-const memeEns = String(r.ens || '').trim().toLowerCase() === ens.toLowerCase();
-const jourItem = r.jourDepot || String(r.depot || '').split(' ')[0];
-return memeEns && jourItem === jourEnCours;
-})
-.reverse(); // Ordre chronologique du dépôt
-const lignesAccuse = depotsDuJourEnseignant.length > 0
-? depotsDuJourEnseignant
-: sel.map(x => ({ niv: x.niv, fil: x.fil, mat: x.mat, cren: x.cren, date: x.date, depot }));
-const w = window.open('', 'blank', 'width=980,height=680');
-if (w) {
-const d = w.document; d.title = 'Accuse_Depot' + ens + '_' + jourEnCours.replace(///g, '-');
-const st = d.createElement('style');
-st.textContent = '@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}h2{font-size:15px;margin:0 0 8px 0;color:#1e5a8a}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #000;padding:8px;text-align:center}th{background:#1e5a8a;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
-d.head.appendChild(st);
-const h2 = d.createElement('h2'); h2.textContent = 'FACULTÉ DES SCIENCES DE GAFSA — ACCUSÉ DE RÉCEPTION (TIRAGES)';
-const p1 = d.createElement('p'); p1.textContent = Enseignant : ${ens}   |   Date du dépôt : ${jourEnCours} (édité à ${maintenant.toLocaleTimeString('fr-FR')});
-const t = d.createElement('table');
-const hr = t.createTHead().insertRow();
-['Niveau','Filière','Matière','Créneau','Date examen','Heure dépôt'].forEach(k => { const th = d.createElement('th'); th.textContent = k; hr.appendChild(th); });
-const bd = t.createTBody();
-lignesAccuse.forEach(x => {
-const r = bd.insertRow();
-const heureSeule = String(x.depot || depot).split(' ')[1] || '';
-[x.niv, x.fil, x.mat, x.cren, x.date, heureSeule].forEach(v => r.insertCell().textContent = v);
-});
-const p2 = d.createElement('p'); p2.style.marginTop = '40px';
-p2.textContent = 'Signature Enseignant : _______________________          Cachet & Visa Service des Tirages : _______________________';
-d.body.append(h2, p1, t, p2);
-w.focus(); w.print();
-}
-sel.length = 0;
-document.getElementById('nom-enseignant-depot').value = '';
-peindre();
-render();
-}
+    function valider() {
+        const ens = document.getElementById('nom-enseignant-depot').value.trim();
+        if (!ens) return alert("Saisissez ou choisissez le nom de l'enseignant.");
+        if (!sel.length) return alert("Sélectionnez au moins une matière.");
+
+        const maintenant = new Date();
+        const depot = maintenant.toLocaleString('fr-FR');
+        const jourEnCours = dateJourStr(maintenant);
+
+        sel.forEach(x => {
+            if (!jaunes.includes(x.id)) jaunes.push(x.id);
+            reg.unshift({
+                id: x.id,
+                ens,
+                depot,
+                jourDepot: jourEnCours,
+                niv: x.niv,
+                fil: x.fil,
+                mat: x.mat,
+                cren: x.cren,
+                date: x.date
+            });
+        });
+
+        localStorage.setItem('fsgf_depots_tirage', JSON.stringify(jaunes));
+        localStorage.setItem('fsgf_fiches_validees', JSON.stringify(reg));
+
+        const depotsDuJourEnseignant = reg
+            .filter(r => {
+                const memeEns = String(r.ens || '').trim().toLowerCase() === ens.toLowerCase();
+                const jourItem = r.jourDepot || String(r.depot || '').split(' ')[0];
+                return memeEns && jourItem === jourEnCours;
+            })
+            .reverse();
+
+        const lignesAccuse = depotsDuJourEnseignant.length > 0
+            ? depotsDuJourEnseignant
+            : sel.map(x => ({ niv: x.niv, fil: x.fil, mat: x.mat, cren: x.cren, date: x.date, depot }));
+
+        const w = window.open('', '_blank', 'width=980,height=680');
+        if (w) {
+            const d = w.document;
+            d.title = 'Accuse_Depot_' + ens + '_' + jourEnCours.split('/').join('-');
+            const st = d.createElement('style');
+            st.textContent = '@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}h2{font-size:15px;margin:0 0 8px 0;color:#1e5a8a}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #000;padding:8px;text-align:center}th{background:#1e5a8a;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+            d.head.appendChild(st);
+            const h2 = d.createElement('h2'); h2.textContent = 'FACULTÉ DES SCIENCES DE GAFSA — ACCUSÉ DE RÉCEPTION (TIRAGES)';
+            const p1 = d.createElement('p'); p1.textContent = 'Enseignant : ' + ens + '   |   Date du dépôt : ' + jourEnCours + ' (édité à ' + maintenant.toLocaleTimeString('fr-FR') + ')';
+            const t = d.createElement('table');
+            const hr = t.createTHead().insertRow();
+            ['Niveau','Filière','Matière','Créneau','Date examen','Heure dépôt'].forEach(k => { const th = d.createElement('th'); th.textContent = k; hr.appendChild(th); });
+            const bd = t.createTBody();
+            lignesAccuse.forEach(x => {
+                const r = bd.insertRow();
+                const heureSeule = String(x.depot || depot).split(' ')[1] || '';
+                [x.niv, x.fil, x.mat, x.cren, x.date, heureSeule].forEach(v => r.insertCell().textContent = v);
+            });
+            const p2 = d.createElement('p'); p2.style.marginTop = '40px';
+            p2.textContent = 'Signature Enseignant : _______________________          Cachet & Visa Service des Tirages : _______________________';
+            d.body.append(h2, p1, t, p2);
+            w.focus();
+            w.print();
+        }
+        sel.length = 0;
+        document.getElementById('nom-enseignant-depot').value = '';
+        peindre();
+        render();
+    }
+
     function toExcel() {
         if (!reg.length) return alert("Aucun dépôt dans le registre.");
 
