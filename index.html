@@ -970,9 +970,9 @@ render();
             { v: "Statut", s: styleEntete }
         ]);
 
-        reg.forEach((x, idx) => {
+        [...reg].reverse().forEach((x, idx) => {
             lignes.push([
-                { v: reg.length - idx, s: styleCelluleCentre },
+                { v: idx + 1, s: styleCelluleCentre },
                 { v: x.ens, s: styleCelluleGauche },
                 { v: x.depot, s: styleCelluleCentre },
                 { v: x.niv, s: styleCelluleCentre },
