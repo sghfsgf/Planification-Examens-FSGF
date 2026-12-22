@@ -1211,20 +1211,23 @@ tdEff.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:ce
 tdEff.textContent = String(item.effectif);
 const tdLoc = document.createElement("td");
 tdLoc.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left;";
-if (item.locaux.length === 0) {
-tdLoc.innerHTML = <span style="color:#94a3b8; font-style:italic;">Aucun local affecté</span>;
-} else {
-tdLoc.innerHTML = item.locaux.map(code => {
-const cleNorm = code.replace(/\s+/g, "");
-const info = mapInfosSalles.get(cleNorm);
-const estAmphi = info ? info.categorie === "amphi" : /^A\s*\d|^AMPHI/i.test(code);
-const eff = item.repMap.get(cleNorm);
-const label = eff ? ${echapperHTML(code)} (${eff}) : echapperHTML(code);
-const bg = estAmphi ? "#dbeafe" : "#f1f5f9";
-const border = estAmphi ? "#93c5fd" : "#cbd5e1";
-const color = estAmphi ? "#1e40af" : "#0f172a";
-return <span style="display:inline-block; margin:2px 6px 2px 0; padding:3px 10px; border-radius:12px; background:${bg}; border:1px solid ${border}; color:${color}; font-weight:600; font-size:13px;">${label}</span>;
-}).join(" ");
+        if (item.locaux.length === 0) {
+            tdLoc.innerHTML = '<span style="color:#94a3b8; font-style:italic;">Aucun local affecté</span>';
+        } else {
+            tdLoc.innerHTML = item.locaux.map(code => {
+                const cleNorm = code.replace(/\s+/g, "");
+                const info = mapInfosSalles.get(cleNorm);
+                const estAmphi = info ? info.categorie === "amphi" : /^A\s*\d|^AMPHI/i.test(code);
+                const eff = item.repMap.get(cleNorm);
+                const label = eff ? (echapperHTML(code) + " (" + eff + ")") : echapperHTML(code);
+                const bg = estAmphi ? "#dbeafe" : "#f1f5f9";
+                const border = estAmphi ? "#93c5fd" : "#cbd5e1";
+                const color = estAmphi ? "#1e40af" : "#0f172a";
+
+                return '<span style="display:inline-block; margin:2px 6px 2px 0; padding:3px 10px; border-radius:12px; background:' + bg + '; border:1px solid ' + border + '; color:' + color + '; font-weight:600; font-size:13px;">' + label + '</span>';
+            }).join(" ");
+        }
+
 }
 tr.appendChild(tdNiv);
 tr.appendChild(tdFil);
