@@ -1090,127 +1090,169 @@ actualiserBoutonsRecap(true);
 // =====================================================
 // RÉSUMÉ DES LOCAUX PAR FILIÈRE (EN BAS DU RÉCAPITULATIF)
 // =====================================================
+
 function trierLocauxParBloc(listeLocaux, mapInfosSalles) {
-function rangBloc(code) {
-const clean = String(code ?? "").trim().toUpperCase();
-const info = mapInfosSalles.get(clean.replace(/\s+/g, ""));
-const estAmphi = info ? info.categorie === "amphi" : /^A\s*\d|^AMPHI/i.test(clean);
-if (estAmphi) return 0;
-if (/^I\b|^I[\s-_0-9]/i.test(clean)) return 1;
-if (/^J\b|^J[\s-_0-9]/i.test(clean)) return 2;
-if (/^K\b|^K[\s-_0-9]/i.test(clean)) return 3;
-return 4;
+    function rangBloc(code) {
+        const clean = String(code ?? "").trim().toUpperCase();
+        const info = mapInfosSalles.get(clean.replace(/\s+/g, ""));
+        const estAmphi = info ? info.categorie === "amphi" : /^A\s*\d|^AMPHI/i.test(clean);
+
+        if (estAmphi) return 0;
+        if (/^I\b|^I[\s\-_0-9]/i.test(clean)) return 1;
+        if (/^J\b|^J[\s\-_0-9]/i.test(clean)) return 2;
+        if (/^K\b|^K[\s\-_0-9]/i.test(clean)) return 3;
+        return 4;
+    }
+
+    return [...listeLocaux].sort(function (a, b) {
+        const rA = rangBloc(a);
+        const rB = rangBloc(b);
+        if (rA !== rB) return rA - rB;
+        return String(a).replace(/\s+/g, "").localeCompare(
+            String(b).replace(/\s+/g, ""),
+            "fr",
+            { numeric: true }
+        );
+    });
 }
-return [...listeLocaux].sort(function (a, b) {
-const rA = rangBloc(a);
-const rB = rangBloc(b);
-if (rA !== rB) return rA - rB;
-return String(a).replace(/\s+/g, "").localeCompare(
-String(b).replace(/\s+/g, ""),
-"fr",
-{ numeric: true }
-);
-});
-}
+
 function afficherResumeLocauxParFiliere(calendriers, sallesDisponibles, listeEffectifs = []) {
-const conteneurPrincipal = document.getElementById("tableauRecapLocaux");
-if (!conteneurPrincipal) return;
-let zoneFiliere = document.getElementById("tableauResumeLocauxParFiliere");
-if (!zoneFiliere) {
-zoneFiliere = document.createElement("div");
-zoneFiliere.id = "tableauResumeLocauxParFiliere";
-zoneFiliere.style.marginTop = "28px";
-conteneurPrincipal.parentNode.insertBefore(zoneFiliere, conteneurPrincipal.nextSibling);
-}
-const annee = selectAnneeRecap?.value;
-const semestre = selectSemestreRecap?.value;
-const regime = selectRegimeRecap?.value;
-const session = selectSessionRecap?.value;
-zoneFiliere.innerHTML = "";
-if (!annee || !semestre || !regime || !session) return;
-const mapInfosSalles = new Map();
-(Array.isArray(sallesDisponibles) ? sallesDisponibles : []).forEach(s => {
-mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
-});
-const mapEffectifs = new Map();
-(Array.isArray(listeEffectifs) ? listeEffectifs : []).forEach(e => {
-if (String(e.anneeUniversitaire ?? "").trim() === annee) {
-const cle = normaliser(e.niveauCode) + "|" + normaliser(e.filiereCode);
-mapEffectifs.set(cle, Number(e.effectif) || 0);
-}
-});
-const calendriersFiltres = calendriers.filter(c =>
-c.anneeUniversitaire === annee &&
-c.semestreCode === semestre &&
-c.regimeCode === regime &&
-c.sessionCode === session &&
-c.statut === "publie"
-);
-const lignesFilieres = [];
-calendriersFiltres.forEach(cal => {
-const niveau = String(cal.planning?.niveauCode ?? cal.niveauCode ?? "").trim();
-const filieres = Array.isArray(cal.planning?.filieres) ? cal.planning.filieres : [];
-filieres.forEach(filiere => {
-const filiereCode = String(filiere.filiereCode ?? "").trim();
-if (!filiereCode) return;
-const amphisBruts = Array.isArray(filiere.amphis) ? filiere.amphis : [];
-const locauxUniques = [...new Set(amphisBruts.map(l => String(l).trim()).filter(Boolean))];
-const locauxTries = trierLocauxParBloc(locauxUniques, mapInfosSalles);
-const rep = Array.isArray(filiere.repartitionLocaux) ? filiere.repartitionLocaux : [];
-const repMap = new Map(rep.map(r => [String(r.codeLocal ?? "").trim().replace(/\s+/g, ""), r.effectif]));
-const cleEff = normaliser(niveau) + "|" + normaliser(filiereCode);
-let effectifFiliere = mapEffectifs.get(cleEff);
-if (effectifFiliere === undefined && rep.length > 0) {
-effectifFiliere = rep.reduce((somme, r) => somme + (Number(r.effectif) || 0), 0);
-}
-lignesFilieres.push({
-niveau,
-filiereCode,
-effectif: effectifFiliere ?? "—",
-locaux: locauxTries,
-repMap
-});
-});
-});
-if (lignesFilieres.length === 0) return;
-const rangNiveau = niv => {
-const idx = ORDRE_NIVEAUX.indexOf(niv.toUpperCase());
-return idx === -1 ? ORDRE_NIVEAUX.length : idx;
-};
-lignesFilieres.sort((a, b) =>
-rangNiveau(a.niveau) - rangNiveau(b.niveau) ||
-a.niveau.localeCompare(b.niveau, "fr") ||
-a.filiereCode.localeCompare(b.filiereCode, "fr", { numeric: true })
-);
-const titre = document.createElement("h4");
-titre.textContent = "📋 Résumé des locaux par filière — " + session + " (" + annee + ")";
-titre.style.cssText = "margin: 0 0 12px 0; color: #163A5F;";
-zoneFiliere.appendChild(titre);
-const wrapper = document.createElement("div");
-wrapper.style.cssText = "overflow-x:auto; border-radius:8px; border:1px solid #94a3b8; box-shadow:0 2px 6px rgba(15,23,42,0.05);";
-const table = document.createElement("table");
-table.id = "tableResumeLocauxFilieres";
-table.style.cssText = "width:100%; border-collapse:collapse; background:#ffffff; font-size:14px;";
-const thead = document.createElement("thead");
-thead.innerHTML = `
-Niveau
-FilièreEffectifLocaux affectés (Amphis → Bloc I → Bloc J → Bloc K)`;
-table.appendChild(thead);
-const tbody = document.createElement("tbody");
-lignesFilieres.forEach((item, index) => {
-const tr = document.createElement("tr");
-tr.style.backgroundColor = index % 2 === 1 ? "#f8fafc" : "#ffffff";
-const tdNiv = document.createElement("td");
-tdNiv.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:center; font-weight:700; color:#163A5F;";
-tdNiv.textContent = item.niveau;
-const tdFil = document.createElement("td");
-tdFil.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left; font-weight:700;";
-tdFil.textContent = item.filiereCode;
-const tdEff = document.createElement("td");
-tdEff.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:center; font-weight:700; color:#0f172a;";
-tdEff.textContent = String(item.effectif);
-const tdLoc = document.createElement("td");
-tdLoc.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left;";
+    const conteneurPrincipal = document.getElementById("tableauRecapLocaux");
+    if (!conteneurPrincipal) return;
+
+    let zoneFiliere = document.getElementById("tableauResumeLocauxParFiliere");
+    if (!zoneFiliere) {
+        zoneFiliere = document.createElement("div");
+        zoneFiliere.id = "tableauResumeLocauxParFiliere";
+        zoneFiliere.style.marginTop = "28px";
+        conteneurPrincipal.parentNode.insertBefore(zoneFiliere, conteneurPrincipal.nextSibling);
+    }
+
+    const annee = selectAnneeRecap?.value;
+    const semestre = selectSemestreRecap?.value;
+    const regime = selectRegimeRecap?.value;
+    const session = selectSessionRecap?.value;
+
+    zoneFiliere.innerHTML = "";
+
+    if (!annee || !semestre || !regime || !session) return;
+
+    const mapInfosSalles = new Map();
+    (Array.isArray(sallesDisponibles) ? sallesDisponibles : []).forEach(s => {
+        mapInfosSalles.set(s.code.replace(/\s+/g, ""), s);
+    });
+
+    const mapEffectifs = new Map();
+    (Array.isArray(listeEffectifs) ? listeEffectifs : []).forEach(e => {
+        if (String(e.anneeUniversitaire ?? "").trim() === annee) {
+            const cle = normaliser(e.niveauCode) + "|" + normaliser(e.filiereCode);
+            mapEffectifs.set(cle, Number(e.effectif) || 0);
+        }
+    });
+
+    const calendriersFiltres = calendriers.filter(c =>
+        c.anneeUniversitaire === annee &&
+        c.semestreCode === semestre &&
+        c.regimeCode === regime &&
+        c.sessionCode === session &&
+        c.statut === "publie"
+    );
+
+    const lignesFilieres = [];
+
+    calendriersFiltres.forEach(cal => {
+        const niveau = String(cal.planning?.niveauCode ?? cal.niveauCode ?? "").trim();
+        const filieres = Array.isArray(cal.planning?.filieres) ? cal.planning.filieres : [];
+
+        filieres.forEach(filiere => {
+            const filiereCode = String(filiere.filiereCode ?? "").trim();
+            if (!filiereCode) return;
+
+            const amphisBruts = Array.isArray(filiere.amphis) ? filiere.amphis : [];
+            const locauxUniques = [...new Set(amphisBruts.map(l => String(l).trim()).filter(Boolean))];
+            const locauxTries = trierLocauxParBloc(locauxUniques, mapInfosSalles);
+
+            const rep = Array.isArray(filiere.repartitionLocaux) ? filiere.repartitionLocaux : [];
+            const repMap = new Map(rep.map(r => [String(r.codeLocal ?? "").trim().replace(/\s+/g, ""), r.effectif]));
+
+            const cleEff = normaliser(niveau) + "|" + normaliser(filiereCode);
+            let effectifFiliere = mapEffectifs.get(cleEff);
+            if (effectifFiliere === undefined && rep.length > 0) {
+                effectifFiliere = rep.reduce((somme, r) => somme + (Number(r.effectif) || 0), 0);
+            }
+
+            lignesFilieres.push({
+                niveau,
+                filiereCode,
+                effectif: effectifFiliere ?? "—",
+                locaux: locauxTries,
+                repMap
+            });
+        });
+    });
+
+    if (lignesFilieres.length === 0) return;
+
+    const rangNiveau = niv => {
+        const idx = ORDRE_NIVEAUX.indexOf(niv.toUpperCase());
+        return idx === -1 ? ORDRE_NIVEAUX.length : idx;
+    };
+
+    lignesFilieres.sort((a, b) =>
+        rangNiveau(a.niveau) - rangNiveau(b.niveau) ||
+        a.niveau.localeCompare(b.niveau, "fr") ||
+        a.filiereCode.localeCompare(b.filiereCode, "fr", { numeric: true })
+    );
+
+    const titre = document.createElement("h4");
+    titre.textContent = "📋 Résumé des locaux par filière — " + session + " (" + annee + ")";
+    titre.style.cssText = "margin: 0 0 12px 0; color: #163A5F;";
+    zoneFiliere.appendChild(titre);
+
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = "overflow-x:auto; border-radius:8px; border:1px solid #94a3b8; box-shadow:0 2px 6px rgba(15,23,42,0.05);";
+
+    const table = document.createElement("table");
+    table.id = "tableResumeLocauxFilieres";
+    table.style.cssText = "width:100%; border-collapse:collapse; background:#ffffff; font-size:14px;";
+
+    const thead = document.createElement("thead");
+    const trHead = document.createElement("tr");
+    [
+        { txt: "Niveau", align: "center", width: "100px" },
+        { txt: "Filière", align: "left", width: "210px" },
+        { txt: "Effectif", align: "center", width: "110px" },
+        { txt: "Locaux affectés (Amphis → Bloc I → Bloc J → Bloc K)", align: "left", width: "" }
+    ].forEach(col => {
+        const th = document.createElement("th");
+        th.textContent = col.txt;
+        th.style.cssText = "background:#163A5F; color:#ffffff; padding:11px 14px; border:1px solid #64748b; text-align:" + col.align + ";" + (col.width ? " width:" + col.width + ";" : "");
+        trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+
+    lignesFilieres.forEach((item, index) => {
+        const tr = document.createElement("tr");
+        tr.style.backgroundColor = index % 2 === 1 ? "#f8fafc" : "#ffffff";
+
+        const tdNiv = document.createElement("td");
+        tdNiv.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:center; font-weight:700; color:#163A5F;";
+        tdNiv.textContent = item.niveau;
+
+        const tdFil = document.createElement("td");
+        tdFil.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left; font-weight:700;";
+        tdFil.textContent = item.filiereCode;
+
+        const tdEff = document.createElement("td");
+        tdEff.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:center; font-weight:700; color:#0f172a;";
+        tdEff.textContent = String(item.effectif);
+
+        const tdLoc = document.createElement("td");
+        tdLoc.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:left;";
+
         if (item.locaux.length === 0) {
             tdLoc.innerHTML = '<span style="color:#94a3b8; font-style:italic;">Aucun local affecté</span>';
         } else {
@@ -1227,18 +1269,19 @@ tdLoc.style.cssText = "padding:9px 14px; border:1px solid #cbd5e1; text-align:le
                 return '<span style="display:inline-block; margin:2px 6px 2px 0; padding:3px 10px; border-radius:12px; background:' + bg + '; border:1px solid ' + border + '; color:' + color + '; font-weight:600; font-size:13px;">' + label + '</span>';
             }).join(" ");
         }
-     }
-  }                     
-tr.appendChild(tdNiv);
-tr.appendChild(tdFil);
-tr.appendChild(tdEff);
-tr.appendChild(tdLoc);
-tbody.appendChild(tr);
-});
-table.appendChild(tbody);
-wrapper.appendChild(table);
-zoneFiliere.appendChild(wrapper);
+
+        tr.appendChild(tdNiv);
+        tr.appendChild(tdFil);
+        tr.appendChild(tdEff);
+        tr.appendChild(tdLoc);
+        tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    wrapper.appendChild(table);
+    zoneFiliere.appendChild(wrapper);
 }
+
 // =====================================================
 // EXPORT EXCEL / PDF / IMPRESSION
 // =====================================================
