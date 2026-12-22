@@ -2347,3 +2347,122 @@ alert("❌ Erreur lors de l'ajout : " + erreur.message);
 });
 })();
 
+/* =====================================================
+   SUPPRESSION CIBLÉE DU CALENDRIER AFFICHÉ
+   (Supprime uniquement la sélection active dans Firestore + localStorage)
+===================================================== */
+(function installerSuppressionCalendrierCible() {
+    function lierBoutonSuppressionCalendrier() {
+        const btnSupprimer = document.getElementById("btnSupprimerCeCalendrierAdmin");
+        const selectNiveau = document.getElementById("niveauCalendrierAdmin");
+        const selectSemestre = document.getElementById("semestreCalendrierAdmin");
+        const selectRegime = document.getElementById("regimeCalendrierAdmin");
+        const selectSession = document.getElementById("sessionCalendrierAdmin");
+
+        if (!btnSupprimer || !selectNiveau || !selectSemestre || !selectRegime || !selectSession) {
+            return;
+        }
+
+        function majEtatBoutonSupprimer() {
+            const complet =
+                Boolean(selectNiveau.value) &&
+                Boolean(selectSemestre.value) &&
+                Boolean(selectRegime.value) &&
+                Boolean(selectSession.value);
+            btnSupprimer.disabled = !complet;
+        }
+
+        [selectNiveau, selectSemestre, selectRegime, selectSession].forEach((sel) => {
+            sel.addEventListener("change", majEtatBoutonSupprimer);
+        });
+        majEtatBoutonSupprimer();
+
+        btnSupprimer.addEventListener("click", async function () {
+            const niveau = selectNiveau.value.trim();
+            const semestre = selectSemestre.value.trim();
+            const regime = selectRegime.value.trim();
+            const sessionCode = selectSession.value.trim();
+
+            if (!niveau || !semestre || !regime || !sessionCode) {
+                alert("⚠️ Veuillez sélectionner le niveau, le semestre, le régime et la session.");
+                return;
+            }
+
+            const sessionObj = window.generationExamens?.obtenirSession?.(sessionCode);
+            const annee =
+                String(sessionObj?.anneeUniversitaire || "").trim() ||
+                document.getElementById("anneeUniversitaireAdmin")?.textContent.trim() ||
+                "";
+
+            if (!annee) {
+                alert("❌ Impossible de déterminer l'année universitaire.");
+                return;
+            }
+
+            const idCalendrier = `calendrier_${annee}_${niveau}_${semestre}_${regime}_${sessionCode}`;
+
+            const confirmer = confirm(
+                `⚠️ SUPPRESSION CIBLÉE\n\n` +
+                `Vous allez supprimer uniquement le calendrier :\n` +
+                `• Niveau : ${niveau}\n` +
+                `• Semestre : ${semestre} | Régime : ${regime}\n` +
+                `• Session : ${sessionCode} (${annee})\n\n` +
+                `Les autres sessions (ex. DS1) ne seront PAS touchées.\n\n` +
+                `Voulez-vous continuer ?`
+            );
+            if (!confirmer) return;
+
+            const texteOriginal = btnSupprimer.textContent;
+            btnSupprimer.disabled = true;
+            btnSupprimer.textContent = "⏳ Suppression...";
+
+            try {
+                const { getFirestore, doc, deleteDoc } = await import(
+                    "https://gstatic.com"
+                );
+                const { app } = await import("../firebase-config.js");
+                const db = getFirestore(app);
+
+                // 1. Supprimer le document ciblé dans Firestore
+                await deleteDoc(doc(db, "calendriers", idCalendrier));
+
+                // 2. Supprimer l'entrée correspondante dans localStorage
+                try {
+                    const cache = JSON.parse(localStorage.getItem("calendriersFSGF") || "{}");
+                    if (cache[idCalendrier]) {
+                        delete cache[idCalendrier];
+                        localStorage.setItem("calendriersFSGF", JSON.stringify(cache));
+                    }
+                } catch (_) { /* ignore */ }
+
+                // 3. Réinitialiser l'affichage et l'état mémoire si ce calendrier était affiché
+                window.planningCalendrierAdmin = null;
+                etatCalendrier.selection = null;
+                etatCalendrier.savedId = null;
+                etatCalendrier.dirty = false;
+                etatCalendrier.published = false;
+
+                const zoneCalendrier = document.querySelector(".bloc-calendrier");
+                if (zoneCalendrier) {
+                    zoneCalendrier.innerHTML = `<p>Calendrier <strong>${niveau} — ${sessionCode}</strong> supprimé. Cliquez sur « Régénérer le calendrier » pour en créer un nouveau.</p>`;
+                }
+
+                actualiserActionsCalendrier();
+                retourCalendrier(`✅ Calendrier "${niveau} — ${sessionCode}" supprimé (Firestore + local).`);
+                alert(`✅ Le calendrier ${niveau} (${sessionCode}) a été supprimé avec succès.`);
+            } catch (erreur) {
+                console.error("❌ Erreur lors de la suppression ciblée :", erreur);
+                alert("❌ Erreur lors de la suppression : " + erreur.message);
+            } finally {
+                btnSupprimer.textContent = texteOriginal;
+                majEtatBoutonSupprimer();
+            }
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", lierBoutonSuppressionCalendrier);
+    } else {
+        lierBoutonSuppressionCalendrier();
+    }
+})();
