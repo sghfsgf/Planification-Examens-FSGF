@@ -1,4 +1,3 @@
-
 // =====================================================
 // PLANIFICATION DES EXAMENS FSGF
 // DATA.JS
@@ -12,41 +11,28 @@
 // =====================================================
 
 let donneesExamens = {
-
     matieres: [],
     sessions: [],
     creneaux: []
-
 };
-
 
 let donneesRessources = {
-
     sallesAmphis: [],
     effectifs: []
-
 };
+
 
 // =====================================================
 // 2. ÉTAT DU CHARGEMENT
 // =====================================================
 
 let chargementTermine = false;
-
 let chargementReussi = false;
 
-
-// Promesse permettant aux autres fichiers JS
-// d'attendre que les fichiers Excel soient chargés.
-
 let resolveDonneesChargees;
-
-const donneesChargees =
-    new Promise(function (resolve) {
-
-        resolveDonneesChargees = resolve;
-
-    });
+const donneesChargees = new Promise(function (resolve) {
+    resolveDonneesChargees = resolve;
+});
 
 
 // =====================================================
@@ -54,33 +40,11 @@ const donneesChargees =
 // =====================================================
 
 function obtenirCheminData() {
-
-    /*
-       SITE PUBLIC
-       /Planification-Examens-FSGF/
-       → data/
-
-       ADMIN
-       /Planification-Examens-FSGF/admin/
-       → ../data/
-    */
-
-
-    const cheminActuel =
-        window.location.pathname;
-
-
-    if (
-        cheminActuel.includes("/admin/")
-    ) {
-
+    const cheminActuel = window.location.pathname;
+    if (cheminActuel.includes("/admin/")) {
         return "../data/";
-
     }
-
-
     return "data/";
-
 }
 
 
@@ -89,270 +53,112 @@ function obtenirCheminData() {
 // =====================================================
 
 async function lireFichierExcel(url) {
+    const urlSansCache = url + (url.includes("?") ? "&" : "?") + "v=" + Date.now();
 
-    const urlSansCache =
-        url + (url.includes("?") ? "&" : "?") + "v=" + Date.now();
-
-    const reponse =
-        await fetch(urlSansCache, {
-            cache: "no-store"
-        });
-
+    const reponse = await fetch(urlSansCache, {
+        cache: "no-store"
+    });
 
     if (!reponse.ok) {
-
         throw new Error(
-            `Impossible de charger le fichier Excel : ${url} ` +
-            `(HTTP ${reponse.status})`
+            `Impossible de charger le fichier Excel : ${url} (HTTP ${reponse.status})`
         );
-
     }
 
-
-    const tableau =
-        await reponse.arrayBuffer();
-
-
-    const classeur =
-        XLSX.read(
-
-            tableau,
-
-            {
-                type: "array"
-            }
-
-        );
-
-
-    return classeur;
-
+    const tableau = await reponse.arrayBuffer();
+    return XLSX.read(tableau, { type: "array" });
 }
-
 
 
 // =====================================================
 // 5. CONVERSION D'UNE FEUILLE EXCEL
 // =====================================================
 
-function lireFeuille(
-
-    classeur,
-
-    nomFeuille
-
-) {
-
-    if (
-        !classeur.Sheets[nomFeuille]
-    ) {
-
-        throw new Error(
-            `La feuille "${nomFeuille}" est introuvable.`
-        );
-
+function lireFeuille(classeur, nomFeuille) {
+    if (!classeur.Sheets[nomFeuille]) {
+        throw new Error(`La feuille "${nomFeuille}" est introuvable.`);
     }
 
-
-    const donnees =
-        XLSX.utils.sheet_to_json(
-
-            classeur.Sheets[nomFeuille],
-
-            {
-                defval: ""
-            }
-
-        );
-
-
-    // -------------------------------------------------
-    // Diagnostic de la structure de la feuille
-    // -------------------------------------------------
-
-    console.log(
-        `Feuille "${nomFeuille}" :`,
-        donnees.length,
-        "ligne(s)"
+    const donnees = XLSX.utils.sheet_to_json(
+        classeur.Sheets[nomFeuille],
+        { defval: "" }
     );
 
-
-    if (donnees.length > 0) {
-
-        console.log(
-            `Colonnes "${nomFeuille}" :`,
-            Object.keys(donnees[0])
-        );
-
-
-        console.log(
-            `Premier enregistrement "${nomFeuille}" :`,
-            donnees[0]
-        );
-
-    }
-
-    else {
-
-        console.warn(
-            `⚠ La feuille "${nomFeuille}" est vide.`
-        );
-
-    }
-
-
+    console.log(`Feuille "${nomFeuille}" :`, donnees.length, "ligne(s)");
     return donnees;
-
 }
+
 
 // =====================================================
 // 5 BIS. CONVERSION DES DATES ET HORAIRES EXCEL
 // =====================================================
 
 function convertirDateExcel(valeur) {
-
-    if (
-        valeur === "" ||
-        valeur === null ||
-        valeur === undefined
-    ) {
-
+    if (valeur === "" || valeur === null || valeur === undefined) {
         return null;
-
     }
 
+    // Support des dates déjà écrites en texte (JJ/MM/AAAA ou AAAA-MM-JJ)
+    if (typeof valeur === "string") {
+        const str = valeur.trim();
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+            const [j, m, a] = str.split("/");
+            return new Date(Number(a), Number(m) - 1, Number(j));
+        }
+        if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+            return new Date(str);
+        }
+    }
 
-    const nombre =
-        Number(valeur);
-
-
+    const nombre = Number(valeur);
     if (Number.isNaN(nombre)) {
-
         return null;
-
     }
 
-
-    const dateExcel =
-        XLSX.SSF.parse_date_code(nombre);
-
-
+    const dateExcel = XLSX.SSF.parse_date_code(nombre);
     if (!dateExcel) {
-
         return null;
-
     }
 
-
-    return new Date(
-
-        dateExcel.y,
-
-        dateExcel.m - 1,
-
-        dateExcel.d
-
-    );
-
+    return new Date(dateExcel.y, dateExcel.m - 1, dateExcel.d);
 }
-
-
-// -----------------------------------------------------
-// Format : JJ/MM/AAAA
-// Exemple : 14/12/2025
-// -----------------------------------------------------
 
 function formaterDate(valeur) {
-
-    const date =
-        convertirDateExcel(valeur);
-
-
-    if (!date) {
-
-        return "";
-
+    if (typeof valeur === "string" && /^\d{2}\/\d{2}\/\d{4}$/.test(valeur.trim())) {
+        return valeur.trim();
     }
 
+    const date = convertirDateExcel(valeur);
+    if (!date || Number.isNaN(date.getTime())) {
+        return String(valeur || "");
+    }
 
-    const jour =
-        String(
-            date.getDate()
-        ).padStart(2, "0");
+    const jour = String(date.getDate()).padStart(2, "0");
+    const mois = String(date.getMonth() + 1).padStart(2, "0");
+    const annee = date.getFullYear();
 
-
-    const mois =
-        String(
-            date.getMonth() + 1
-        ).padStart(2, "0");
-
-
-    const annee =
-        date.getFullYear();
-
-
-    return (
-        jour +
-        "/" +
-        mois +
-        "/" +
-        annee
-    );
-
+    return `${jour}/${mois}/${annee}`;
 }
 
-
-// -----------------------------------------------------
-// Format : HHhMM
-// Exemple : 08h00
-// -----------------------------------------------------
-
 function convertirHeureExcel(valeur) {
-
-    if (
-        valeur === "" ||
-        valeur === null ||
-        valeur === undefined
-    ) {
-
+    if (valeur === "" || valeur === null || valeur === undefined) {
         return "";
-
     }
 
+    if (typeof valeur === "string" && valeur.includes("h")) {
+        return valeur.trim();
+    }
 
-    const fraction =
-        Number(valeur);
-
-
+    const fraction = Number(valeur);
     if (Number.isNaN(fraction)) {
-
-        return "";
-
+        return String(valeur);
     }
 
+    const totalMinutes = Math.round(fraction * 24 * 60);
+    const heures = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
 
-    let totalMinutes =
-        Math.round(
-            fraction * 24 * 60
-        );
-
-
-    const heures =
-        Math.floor(
-            totalMinutes / 60
-        );
-
-
-    const minutes =
-        totalMinutes % 60;
-
-
-    return (
-        String(heures).padStart(2, "0") +
-        "h" +
-        String(minutes).padStart(2, "0")
-    );
-
+    return String(heures).padStart(2, "0") + "h" + String(minutes).padStart(2, "0");
 }
 
 
@@ -361,319 +167,89 @@ function convertirHeureExcel(valeur) {
 // =====================================================
 
 async function chargerParametrageExamens() {
+    const url = obtenirCheminData() + "parametrage_examens.xlsx";
+    console.log("Chargement :", url);
 
-    const cheminData =
-        obtenirCheminData();
+    const classeur = await lireFichierExcel(url);
 
-
-    const url =
-        cheminData +
-        "parametrage_examens.xlsx";
-
-
-    console.log(
-        "Chargement :",
-        url
-    );
-
-
-    const classeur =
-        await lireFichierExcel(url);
-
-
-    // -------------------------------------------------
     // Matières
-    // -------------------------------------------------
+    donneesExamens.matieres = lireFeuille(classeur, "matieres");
 
-    donneesExamens.matieres =
-        lireFeuille(
-
-            classeur,
-
-            "matieres"
-
-        );
-
-
-   // -------------------------------------------------
-// Sessions
-// -------------------------------------------------
-
-donneesExamens.sessions =
-    lireFeuille(
-
-        classeur,
-
-        "sessions"
-
-    ).map(function (session) {
-
+    // Sessions
+    donneesExamens.sessions = lireFeuille(classeur, "sessions").map(function (session) {
         return {
-
             ...session,
-
-            dateDebutAffichage:
-                formaterDate(
-                    session.dateDebut
-                ),
-
-            dateFinAffichage:
-                formaterDate(
-                    session.dateFin
-                )
-
+            dateDebutAffichage: formaterDate(session.dateDebut),
+            dateFinAffichage: formaterDate(session.dateFin)
         };
-
     });
 
-
-    // -------------------------------------------------
-// Créneaux
-// -------------------------------------------------
-
-donneesExamens.creneaux =
-    lireFeuille(
-
-        classeur,
-
-        "creneaux"
-
-    ).map(function (creneau) {
-
+    // Créneaux
+    donneesExamens.creneaux = lireFeuille(classeur, "creneaux").map(function (creneau) {
         return {
-
             ...creneau,
-
-            heureDebutAffichage:
-                convertirHeureExcel(
-                    creneau.heureDebut
-                ),
-
-            heureFinAffichage:
-                convertirHeureExcel(
-                    creneau.heureFin
-                )
-
+            heureDebutAffichage: convertirHeureExcel(creneau.heureDebut),
+            heureFinAffichage: convertirHeureExcel(creneau.heureFin)
         };
-
     });
 
-
-    // -------------------------------------------------
-    // Résumé
-    // -------------------------------------------------
-
-    console.log(
-        "✓ parametrage_examens.xlsx chargé"
-    );
-
-
-    console.log(
-        "Matières :",
-        donneesExamens.matieres.length
-    );
-
-
-    console.log(
-        "Sessions :",
-        donneesExamens.sessions.length
-    );
-
-
-    console.log(
-        "Créneaux :",
-        donneesExamens.creneaux.length
-    );
-
+    console.log("✓ parametrage_examens.xlsx chargé");
 }
 
-
-// =====================================================
-// 7. CHARGEMENT DES SALLES ET AMPHIS
-// =====================================================
 
 // =====================================================
 // 7. CHARGEMENT DES SALLES ET AMPHIS
 // =====================================================
 
 async function chargerSallesAmphis() {
+    const url = obtenirCheminData() + "salles_amphis.xlsx";
+    console.log("Chargement :", url);
 
-    const cheminData =
-        obtenirCheminData();
+    const classeur = await lireFichierExcel(url);
+    donneesRessources.sallesAmphis = lireFeuille(classeur, "salles_amphis");
 
-
-    const url =
-        cheminData +
-        "salles_amphis.xlsx";
-
-
-    console.log(
-        "Chargement :",
-        url
-    );
-
-
-    const classeur =
-        await lireFichierExcel(url);
-
-
-    donneesRessources.sallesAmphis =
-        lireFeuille(
-
-            classeur,
-
-            "salles_amphis"
-
-        );
-
-
-    console.log(
-        "✓ salles_amphis.xlsx chargé"
-    );
-
-
-    console.log(
-        "Salles / amphis :",
-        donneesRessources.sallesAmphis.length
-    );
-
+    console.log("✓ salles_amphis.xlsx chargé");
 }
+
 
 // =====================================================
 // 8. CHARGEMENT GLOBAL
 // =====================================================
 
 async function chargerToutesLesDonnees() {
-
     try {
-
         chargementTermine = false;
-
         chargementReussi = false;
-
-
-        // ---------------------------------------------
-        // Paramétrage des examens
-        // ---------------------------------------------
 
         await chargerParametrageExamens();
-
-
-        // ---------------------------------------------
-        // Salles / amphis
-        // ---------------------------------------------
-
         await chargerSallesAmphis();
 
-
-        // ---------------------------------------------
-        // Confirmation
-        // ---------------------------------------------
-
         chargementTermine = true;
-
         chargementReussi = true;
 
-
-        console.log(
-            "===================================="
-        );
-
-
-        console.log(
-            "✓ TOUTES LES DONNÉES SONT CHARGÉES"
-        );
-
-
-        console.log(
-            "===================================="
-        );
-
-
-        // Résoudre la promesse
+        console.log("✓ TOUTES LES DONNÉES EXCEL SONT CHARGÉES");
         resolveDonneesChargees(true);
-
-
         return true;
 
-    }
-
-
-    catch (erreur) {
-
+    } catch (erreur) {
         chargementTermine = true;
-
         chargementReussi = false;
 
-
-        console.error(
-            "===================================="
-        );
-
-
-        console.error(
-            "❌ ERREUR DE CHARGEMENT DES DONNÉES"
-        );
-
-
-        console.error(
-            erreur
-        );
-
-
-        console.error(
-            "===================================="
-        );
-
-
-        // Résoudre quand même la promesse
-        // pour éviter qu'un autre script
-        // reste bloqué indéfiniment.
-
+        console.error("❌ ERREUR DE CHARGEMENT DES DONNÉES :", erreur);
         resolveDonneesChargees(false);
-
-
         return false;
-
     }
-
 }
 
 
 // =====================================================
-// 9. ACCÈS AUX DONNÉES
+// 9. ACCÈS AUX DONNÉES & API GLOBALE
 // =====================================================
 
-function obtenirMatieres() {
-
-    return donneesExamens.matieres;
-
-}
-
-
-function obtenirSessions() {
-
-    return donneesExamens.sessions;
-
-}
-
-
-function obtenirCreneaux() {
-
-    return donneesExamens.creneaux;
-
-}
-
-
-function obtenirSallesAmphis() {
-
-    return donneesRessources.sallesAmphis;
-
-}
-
-// =====================================================
-// API GLOBALE POUR LES AUTRES MODULES ADMIN
-// =====================================================
+function obtenirMatieres() { return donneesExamens.matieres; }
+function obtenirSessions() { return donneesExamens.sessions; }
+function obtenirCreneaux() { return donneesExamens.creneaux; }
+function obtenirSallesAmphis() { return donneesRessources.sallesAmphis; }
 
 window.obtenirMatieres = obtenirMatieres;
 window.obtenirSessions = obtenirSessions;
@@ -681,40 +257,21 @@ window.obtenirCreneaux = obtenirCreneaux;
 window.obtenirSallesAmphis = obtenirSallesAmphis;
 window.donneesChargees = donneesChargees;
 
+
 // =====================================================
 // 10. ÉTAT DU CHARGEMENT
 // =====================================================
 
-function donneesSontChargees() {
-
-    return chargementTermine;
-
-}
-
-
-function donneesSontDisponibles() {
-
-    return (
-        chargementTermine &&
-        chargementReussi
-    );
-
-}
+function donneesSontChargees() { return chargementTermine; }
+function donneesSontDisponibles() { return chargementTermine && chargementReussi; }
 
 
 // =====================================================
-// 11. INITIALISATION
+// 11. INITIALISATION SÉCURISÉE
 // =====================================================
 
-document.addEventListener(
-
-    "DOMContentLoaded",
-
-    async function () {
-
-        await chargerToutesLesDonnees();
-
-    }
-
-);
-
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", chargerToutesLesDonnees, { once: true });
+} else {
+    chargerToutesLesDonnees();
+}
