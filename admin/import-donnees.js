@@ -654,9 +654,16 @@ function importerParametrage() {
         idBouton: "btnImporterParametrage",
         nomFichier: "parametrage_examens.xlsx",
 
-        preparer: function (classeur) {
+                preparer: function (classeur) {
 
-            const matieres = lireFeuilleSecurisee(classeur, "matieres");
+            const matieres = lireFeuilleSecurisee(classeur, "matieres")
+                .map(function (matiere, index) {
+                    return {
+                        ...matiere,
+                        ordreImport: index + 1
+                    };
+                });
+
 
             const sessions = lireFeuilleSecurisee(classeur, "sessions")
                 .map(function (session) {
