@@ -737,21 +737,68 @@ function initialiserInterfaceSIAD() {
 
 
     `;
-
     document.head.appendChild(style);
+
+    function lancerImpressionSIAD() {
+        const zoneSiad = document.getElementById("zoneSIAD");
+        const tableExamens = zoneSiad ? zoneSiad.querySelector(".siad-table") : null;
+        const nbCols = tableExamens ? tableExamens.querySelectorAll("thead tr:last-child th").length + 2 : 12;
+
+        let fontSizePrint = "8.5px";
+        let padCell = "3px 4px";
+        let colIndicateurW = "95px";
+        let colTotalW = "44px";
+
+        if (nbCols > 32) {
+            fontSizePrint = "6px";
+            padCell = "2px 1px";
+            colIndicateurW = "68px";
+            colTotalW = "32px";
+        } else if (nbCols > 24) {
+            fontSizePrint = "6.8px";
+            padCell = "2px 2px";
+            colIndicateurW = "75px";
+            colTotalW = "36px";
+        } else if (nbCols > 16) {
+            fontSizePrint = "7.5px";
+            padCell = "3px 2px";
+            colIndicateurW = "85px";
+            colTotalW = "40px";
+        }
+
+        let stylePrintSiad = document.getElementById("stylePrintDynamiqueSIAD");
+        if (!stylePrintSiad) {
+            stylePrintSiad = document.createElement("style");
+            stylePrintSiad.id = "stylePrintDynamiqueSIAD";
+            document.head.appendChild(stylePrintSiad);
+        }
+
+        stylePrintSiad.textContent =
+            "@page { size: A3 landscape; margin: 6mm; }" +
+            "@media print {" +
+                ".entete-admin, .menu-admin, .pied-page-admin, .carte-admin > h2 { display: none !important; }" +
+                ".espace-admin, .carte-admin, #siad, #zoneSIAD, #resultatsSIAD { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; background: #ffffff !important; }" +
+                "#zoneSIAD .siad-table-wrapper { width: 100% !important; overflow: visible !important; }" +
+                "#zoneSIAD .siad-table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: " + fontSizePrint + " !important; }" +
+                "#zoneSIAD .siad-table th, #zoneSIAD .siad-table td { font-size: " + fontSizePrint + " !important; padding: " + padCell + " !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; line-height: 1.15 !important; }" +
+                "#zoneSIAD .siad-table thead tr:first-child th:first-child, #zoneSIAD .siad-table tbody th:first-child, #zoneSIAD .siad-table tfoot th:first-child { width: " + colIndicateurW + " !important; }" +
+                "#zoneSIAD .siad-table thead tr:first-child th:last-child, #zoneSIAD .siad-table tbody td:last-child { width: " + colTotalW + " !important; }" +
+                "#zoneSIAD .siad-table small { display: block !important; font-size: 0.85em !important; }" +
+            "}";
+
+        requestAnimationFrame(function () {
+            window.print();
+        });
+    }
 
     document.getElementById("actualiserSIAD")
         .addEventListener("click", chargerSIAD);
 
     document.getElementById("imprimerSIAD")
-    .addEventListener("click", () => {
-        window.print();
-    });
+        .addEventListener("click", lancerImpressionSIAD);
 
     document.getElementById("exportPDFSIAD")
-    .addEventListener("click", () => {
-        window.print();
-    });
+        .addEventListener("click", lancerImpressionSIAD);
 
     document.getElementById("anneeSIAD")
         .addEventListener("change", afficherSIAD);
@@ -760,11 +807,12 @@ function initialiserInterfaceSIAD() {
         .addEventListener("change", afficherSIAD);
 
     document.getElementById("poidsSalleSIAD")
-    .addEventListener("change", afficherSIAD);
+        .addEventListener("change", afficherSIAD);
 
-   document.getElementById("poidsAmphiSIAD")
-    .addEventListener("change", afficherSIAD);
+    document.getElementById("poidsAmphiSIAD")
+        .addEventListener("change", afficherSIAD);
 }
+
 
 // -----------------------------------------
 // LIRE LES CALENDRIERS PUBLIÉS ET LE CATALOGUE DES LOCAUX
