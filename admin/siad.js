@@ -744,26 +744,26 @@ function initialiserInterfaceSIAD() {
         const tableExamens = zoneSiad ? zoneSiad.querySelector(".siad-table") : null;
         const nbCols = tableExamens ? tableExamens.querySelectorAll("thead tr:last-child th").length + 2 : 12;
 
-        let fontSizePrint = "8.5px";
-        let padCell = "3px 4px";
-        let colIndicateurW = "95px";
-        let colTotalW = "44px";
+         let fontSizePrint = "10.5px";
+        let padCell = "4px 5px";
+        let colIndicateurW = "110px";
+        let colTotalW = "52px";
 
         if (nbCols > 32) {
-            fontSizePrint = "6px";
-            padCell = "2px 1px";
-            colIndicateurW = "68px";
-            colTotalW = "32px";
-        } else if (nbCols > 24) {
-            fontSizePrint = "6.8px";
-            padCell = "2px 2px";
-            colIndicateurW = "75px";
-            colTotalW = "36px";
-        } else if (nbCols > 16) {
             fontSizePrint = "7.5px";
             padCell = "3px 2px";
-            colIndicateurW = "85px";
-            colTotalW = "40px";
+            colIndicateurW = "80px";
+            colTotalW = "38px";
+        } else if (nbCols > 24) {
+            fontSizePrint = "8.5px";
+            padCell = "3px 3px";
+            colIndicateurW = "90px";
+            colTotalW = "44px";
+        } else if (nbCols > 16) {
+            fontSizePrint = "9.5px";
+            padCell = "4px 3px";
+            colIndicateurW = "100px";
+            colTotalW = "48px";
         }
 
         let stylePrintSiad = document.getElementById("stylePrintDynamiqueSIAD");
