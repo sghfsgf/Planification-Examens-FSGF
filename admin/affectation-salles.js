@@ -2652,10 +2652,10 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
         if (sectionSiad) {
             sectionSiad.style.display = "block";
         }
-        // Style d'impression (saut de page + ajustement 100 % largeur sans coupure à droite)
+       // Style d'impression (saut de page + ajustement 100 % largeur sans coupure à droite)
         const nbColsOcc = 1 + creneauxTries.length;
-        const fontSizeOcc = nbColsOcc > 30 ? "5.8px" : nbColsOcc > 22 ? "6.6px" : nbColsOcc > 14 ? "7.5px" : "8.5px";
-        const padOcc = nbColsOcc > 22 ? "2px 2px" : "3px 4px";
+        const fontSizeOcc = nbColsOcc > 30 ? "7.2px" : nbColsOcc > 22 ? "8px" : nbColsOcc > 14 ? "9px" : "10px";
+        const padOcc = nbColsOcc > 22 ? "3px 3px" : "4px 5px";
 
         let stylePage = document.getElementById("styleOccupationLocauxPage");
         if (!stylePage) {
