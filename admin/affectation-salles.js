@@ -2652,46 +2652,32 @@ const libelleSession = document.getElementById("sessionSIAD")?.selectedOptions?.
         if (sectionSiad) {
             sectionSiad.style.display = "block";
         }
+        // Style d'impression (saut de page + ajustement 100 % largeur sans coupure à droite)
+        const nbColsOcc = 1 + creneauxTries.length;
+        const fontSizeOcc = nbColsOcc > 30 ? "5.8px" : nbColsOcc > 22 ? "6.6px" : nbColsOcc > 14 ? "7.5px" : "8.5px";
+        const padOcc = nbColsOcc > 22 ? "2px 2px" : "3px 4px";
 
-        // Style d'impression (saut de page) + vue pleine page à l'écran
-        if (!document.getElementById("styleOccupationLocauxPage")) {
-            const stylePage = document.createElement("style");
+        let stylePage = document.getElementById("styleOccupationLocauxPage");
+        if (!stylePage) {
+            stylePage = document.createElement("style");
             stylePage.id = "styleOccupationLocauxPage";
-            stylePage.textContent = `
-                #zoneOccupationLocaux.vue-page-occupation {
-                    min-height: 100vh !important;
-                    background: #f8fafc !important;
-                    padding: 18px !important;
-                    border-radius: 10px;
-                    border: 1px solid #cbd5e1;
-                    box-sizing: border-box;
-                }
-                               @media print {
-                    #zoneOccupationLocaux {
-                        page-break-before: always !important;
-                        break-before: page !important;
-                        min-height: auto !important;
-                        padding: 0 !important;
-                        background: #ffffff !important;
-                        border: none !important;
-                        overflow: visible !important;
-                    }
-                    #zoneOccupationLocaux .siad-table-wrapper {
-                        overflow: visible !important;
-                    }
-                    #filtreTypeLocalOccupation,
-                    #filtreCreneauLibreOccupation,
-                    #btnExporterOccupationExcel,
-                    #btnImprimerOccupationLocaux,
-                    #btnRetourHautSIAD,
-                    #btnVueOccupationLocaux {
-                        display: none !important;
-                    }
-                }
-
-            `;
             document.head.appendChild(stylePage);
         }
+        stylePage.textContent =
+            "#zoneOccupationLocaux.vue-page-occupation { min-height: 100vh !important; background: #f8fafc !important; padding: 18px !important; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; }" +
+            "@page { size: A3 landscape; margin: 6mm; }" +
+            "@media print {" +
+                ".entete-admin, .menu-admin, .pied-page-admin, .carte-admin > h2 { display: none !important; }" +
+                ".espace-admin, .carte-admin, #siad, #zoneSIAD { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; background: #ffffff !important; }" +
+                "#zoneOccupationLocaux { page-break-before: always !important; break-before: page !important; min-height: auto !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; background: #ffffff !important; border: none !important; overflow: visible !important; }" +
+                "#zoneOccupationLocaux .siad-table-wrapper { width: 100% !important; overflow: visible !important; }" +
+                "#zoneOccupationLocaux .siad-table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: " + fontSizeOcc + " !important; }" +
+                "#zoneOccupationLocaux .siad-table th, #zoneOccupationLocaux .siad-table td { font-size: " + fontSizeOcc + " !important; padding: " + padOcc + " !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; line-height: 1.15 !important; position: static !important; }" +
+                "#zoneOccupationLocaux .siad-table thead tr:first-child th:first-child, #zoneOccupationLocaux .siad-table tbody th:first-child { width: 72px !important; }" +
+                "#zoneOccupationLocaux .siad-table small, #zoneOccupationLocaux .siad-table div { font-size: inherit !important; line-height: 1.1 !important; }" +
+                "#filtreTypeLocalOccupation, #filtreCreneauLibreOccupation, #btnExporterOccupationExcel, #btnImprimerOccupationLocaux, #btnRetourHautSIAD, #btnVueOccupationLocaux { display: none !important; }" +
+            "}";
+
 
         // Barre de navigation (Retour aux indicateurs SIAD + Imprimer)
         const barreNav = document.createElement("div");
