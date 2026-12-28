@@ -46,10 +46,20 @@ function extraireDureeHeures(matiereLibelle, dureeCreneauParDefaut = 1.5) {
     return dureeCreneauParDefaut;
 }
 
-function heureVersMinutes(hStr) {
-    if (!hStr) return 0;
-    const [h, m] = String(hStr).trim().split(":").map(Number);
-    return (h || 0) * 60 + (m || 0);
+function heureVersMinutes(val) {
+    if (!val) return null;
+    if (val instanceof Date && !isNaN(val.getTime())) {
+        return val.getHours() * 60 + val.getMinutes();
+    }
+    if (typeof val === "object" && typeof val.toDate === "function") {
+        const d = val.toDate();
+        return d.getHours() * 60 + d.getMinutes();
+    }
+    const match = String(val).match(/(\d{1,2})\s*[:hH]\s*(\d{2})/);
+    if (match) {
+        return Number(match[1]) * 60 + Number(match[2]);
+    }
+    return null;
 }
 
 function minutesVersHeure(min) {
@@ -62,28 +72,32 @@ function verifierPlaceAvecDuree(filiere, indexCellule, matiereLibelle) {
 
     const debut1 = heureVersMinutes(c1.heureDebutAffichage || c1.heureDebut);
     const fin1 = heureVersMinutes(c1.heureFinAffichage || c1.heureFin);
-    const dureeCreneau = (fin1 - debut1) / 60 || 1.5;
+    const dureeCreneau = (fin1 !== null && fin1 !== null && fin1 > debut1)
+        ? (fin1 - debut1) / 60
+        : 1.5;
     const dureeMat = extraireDureeHeures(matiereLibelle, dureeCreneau);
-    const finReelle = debut1 + Math.round(dureeMat * 60);
 
-    const c2 = filiere.cellules[indexCellule + 1];
-
-    // Cas 1 : 1.5H ou 2H (tient avant le début du créneau suivant)
-    if (!c2 || c2.dateAffichage !== c1.dateAffichage) {
-        return finReelle <= fin1 + 30;
-    }
-
-    const debut2 = heureVersMinutes(c2.heureDebutAffichage || c2.heureDebut);
-    const fin2 = heureVersMinutes(c2.heureFinAffichage || c2.heureFin);
-
-    if (finReelle <= debut2) {
+    // Cas 1 : 1.5H ou 2H (tient dans 1 créneau)
+    if (dureeMat <= dureeCreneau + 0.5) {
         return true;
     }
 
     // Cas 2 : 3H -> c2 doit être libre le même jour sans grande coupure (> 45 min)
-    if (c2.estOccupee) return false;
-    if (debut2 - fin1 > 45) return false;
-    if (finReelle > fin2 + 15) return false;
+    const c2 = filiere.cellules[indexCellule + 1];
+    if (!c2 || c2.estOccupee) return false;
+    if (c2.dateAffichage !== c1.dateAffichage) return false;
+
+    const debut2 = heureVersMinutes(c2.heureDebutAffichage || c2.heureDebut);
+    const fin2 = heureVersMinutes(c2.heureFinAffichage || c2.heureFin);
+
+    if (fin1 !== null && debut2 !== null && (debut2 - fin1 > 45)) {
+        return false;
+    }
+
+    if (debut1 !== null && fin2 !== null) {
+        const finReelle = debut1 + Math.round(dureeMat * 60);
+        if (finReelle > fin2 + 15) return false;
+    }
 
     // Aucun examen collé juste après c2 (en c3)
     const c3 = filiere.cellules[indexCellule + 2];
@@ -96,27 +110,31 @@ function occuperCellulesSelonDuree(filiere, indexCellule, matiereLibelle, meta =
     const c1 = filiere.cellules[indexCellule];
     const debut1 = heureVersMinutes(c1.heureDebutAffichage || c1.heureDebut);
     const fin1 = heureVersMinutes(c1.heureFinAffichage || c1.heureFin);
-    const dureeMat = extraireDureeHeures(matiereLibelle, (fin1 - debut1) / 60 || 1.5);
-    const finReelle = debut1 + Math.round(dureeMat * 60);
+    const dureeCreneau = (debut1 !== null && fin1 !== null && fin1 > debut1)
+        ? (fin1 - debut1) / 60
+        : 1.5;
+    const dureeMat = extraireDureeHeures(matiereLibelle, dureeCreneau);
+    const finReelle = (debut1 !== null) ? debut1 + Math.round(dureeMat * 60) : null;
 
     c1.estOccupee = true;
     c1.matiereLibelle = matiereLibelle;
     c1.duree = dureeMat;
-    c1.heureFinReelle = minutesVersHeure(finReelle);
+    if (finReelle !== null) c1.heureFinReelle = minutesVersHeure(finReelle);
     Object.assign(c1, meta);
 
     const c2 = filiere.cellules[indexCellule + 1];
-    if (c2 && c2.dateAffichage === c1.dateAffichage && finReelle > heureVersMinutes(c2.heureDebutAffichage || c2.heureDebut)) {
+    if (c2 && c2.dateAffichage === c1.dateAffichage && dureeMat > dureeCreneau + 0.5) {
         c1.estDebut3h = true;
 
         c2.estOccupee = true;
         c2.matiereLibelle = matiereLibelle;
         c2.duree = dureeMat;
         c2.estProlongation3h = true;
-        c2.heureFinReelle = c1.heureFinReelle;
+        if (c1.heureFinReelle) c2.heureFinReelle = c1.heureFinReelle;
         Object.assign(c2, meta);
     }
 }
+
 
 import { app } from "../firebase-config.js";
 
