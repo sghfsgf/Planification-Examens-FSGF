@@ -1819,8 +1819,10 @@ function placerMatieresCommunes(planning) {
     console.log("✓ MATIÈRES COMMUNES PLACÉES");
     console.log("------------------------------------------");
 
-    planning.filieres.forEach(function (filiere) {
-        const matieresPlacees = filiere.cellules.filter(c => c.estOccupee);
+       planning.filieres.forEach(function (filiere) {
+        const matieresPlacees = filiere.cellules.filter(
+            c => c.estOccupee && c.estProlongation3h !== true
+        );
         console.log(
             filiere.filiereCode + " → " + matieresPlacees.length + " matière(s) placée(s)"
         );
@@ -1828,6 +1830,7 @@ function placerMatieresCommunes(planning) {
 
     return planning;
 }
+
 
 
 // =====================================================
@@ -2145,15 +2148,20 @@ function placerMatieresSpecifiques(planning) {
     const LIMITE_NOEUDS = 300000;
     const LIMITE_APRES_SOLUTION = 3000;
 
-    function calculerChargesGlobales() {
+        function calculerChargesGlobales() {
+
         const charges = {};
+
         planning.filieres.forEach(function (filiere) {
             filiere.cellules.forEach(function (cellule) {
                 const cle = obtenirCleCreneau(cellule);
                 if (charges[cle] === undefined) charges[cle] = 0;
-                if (cellule.estOccupee) charges[cle]++;
+                if (cellule.estOccupee && cellule.estProlongation3h !== true) {
+                    charges[cle]++;
+                }
             });
         });
+
         return charges;
     }
 
@@ -2369,20 +2377,18 @@ function calculerChargeDesCreneaux(planning) {
         return charges;
     }
 
-    planning.filieres.forEach(function(filiere) {
+    planning.filieres.forEach(function (filiere) {
 
-        filiere.cellules.forEach(function(cellule) {
+        filiere.cellules.forEach(function (cellule) {
 
-            // Identifier le créneau par sa date et son ordre.
             const cle = obtenirCleCreneau(cellule);
 
-            // Initialiser chaque créneau réel à zéro.
             if (charges[cle] === undefined) {
                 charges[cle] = 0;
             }
 
-            // Compter les matières de toutes les filières.
-            if (cellule.estOccupee) {
+            // Compter chaque épreuve une seule fois (ignorer la 2e moitié des 3H)
+            if (cellule.estOccupee && cellule.estProlongation3h !== true) {
                 charges[cle]++;
             }
 
@@ -2395,6 +2401,7 @@ function calculerChargeDesCreneaux(planning) {
 
     return charges;
 }
+
 
 function verifierEquilibreGlobalCreneaux(planning) {
 
