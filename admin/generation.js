@@ -38,6 +38,86 @@ function obtenirCleCreneau(cellule) {
     );
 }
 
+function extraireDureeHeures(matiereLibelle, dureeCreneauParDefaut = 1.5) {
+    const str = String(matiereLibelle || "").trim();
+    const match = str.match(/(?:\(\s*|\b)(\d+(?:[.,]\d+)?)\s*(?:h|heures?)\s*\)?$/i)
+               || str.match(/\(\s*(\d+(?:[.,]\d+)?)\s*(?:h|heures?)\s*\)/i);
+    if (match) return parseFloat(match[1].replace(",", "."));
+    return dureeCreneauParDefaut;
+}
+
+function heureVersMinutes(hStr) {
+    if (!hStr) return 0;
+    const [h, m] = String(hStr).trim().split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+}
+
+function minutesVersHeure(min) {
+    return String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
+}
+
+function verifierPlaceAvecDuree(filiere, indexCellule, matiereLibelle) {
+    const c1 = filiere.cellules[indexCellule];
+    if (!c1 || c1.estOccupee) return false;
+
+    const debut1 = heureVersMinutes(c1.heureDebutAffichage || c1.heureDebut);
+    const fin1 = heureVersMinutes(c1.heureFinAffichage || c1.heureFin);
+    const dureeCreneau = (fin1 - debut1) / 60 || 1.5;
+    const dureeMat = extraireDureeHeures(matiereLibelle, dureeCreneau);
+    const finReelle = debut1 + Math.round(dureeMat * 60);
+
+    const c2 = filiere.cellules[indexCellule + 1];
+
+    // Cas 1 : 1.5H ou 2H (tient avant le début du créneau suivant)
+    if (!c2 || c2.dateAffichage !== c1.dateAffichage) {
+        return finReelle <= fin1 + 30;
+    }
+
+    const debut2 = heureVersMinutes(c2.heureDebutAffichage || c2.heureDebut);
+    const fin2 = heureVersMinutes(c2.heureFinAffichage || c2.heureFin);
+
+    if (finReelle <= debut2) {
+        return true;
+    }
+
+    // Cas 2 : 3H -> c2 doit être libre le même jour sans grande coupure (> 45 min)
+    if (c2.estOccupee) return false;
+    if (debut2 - fin1 > 45) return false;
+    if (finReelle > fin2 + 15) return false;
+
+    // Aucun examen collé juste après c2 (en c3)
+    const c3 = filiere.cellules[indexCellule + 2];
+    if (c3 && c3.dateAffichage === c1.dateAffichage && c3.estOccupee) return false;
+
+    return true;
+}
+
+function occuperCellulesSelonDuree(filiere, indexCellule, matiereLibelle, meta = {}) {
+    const c1 = filiere.cellules[indexCellule];
+    const debut1 = heureVersMinutes(c1.heureDebutAffichage || c1.heureDebut);
+    const fin1 = heureVersMinutes(c1.heureFinAffichage || c1.heureFin);
+    const dureeMat = extraireDureeHeures(matiereLibelle, (fin1 - debut1) / 60 || 1.5);
+    const finReelle = debut1 + Math.round(dureeMat * 60);
+
+    c1.estOccupee = true;
+    c1.matiereLibelle = matiereLibelle;
+    c1.duree = dureeMat;
+    c1.heureFinReelle = minutesVersHeure(finReelle);
+    Object.assign(c1, meta);
+
+    const c2 = filiere.cellules[indexCellule + 1];
+    if (c2 && c2.dateAffichage === c1.dateAffichage && finReelle > heureVersMinutes(c2.heureDebutAffichage || c2.heureDebut)) {
+        c1.estDebut3h = true;
+
+        c2.estOccupee = true;
+        c2.matiereLibelle = matiereLibelle;
+        c2.duree = dureeMat;
+        c2.estProlongation3h = true;
+        c2.heureFinReelle = c1.heureFinReelle;
+        Object.assign(c2, meta);
+    }
+}
+
 import { app } from "../firebase-config.js";
 
 
@@ -1600,48 +1680,35 @@ function placerMatieresCommunes(planning) {
         // -------------------------------------------------
 
         const positionsValides = [];
-
+        
         for (let i = 0; i < premiereFiliere.cellules.length; i++) {
-
             const celluleCandidate = premiereFiliere.cellules[i];
 
-            const positionDisponible = filieresConcernees.every(
-                function (filiereCode) {
+            const positionDisponible = filieresConcernees.every(function (filiereCode) {
+                const filiere = planning.filieres.find(f => f.filiereCode === filiereCode);
+                if (!filiere) return false;
 
-                    const filiere = planning.filieres.find(
-                        function (f) {
-                            return f.filiereCode === filiereCode;
-                        }
-                    );
-
-                    if (!filiere) return false;
-
-                    // RÈGLE : Pas plus d'une matière commune par jour pour une filière
-                    if (aDejaUneMatiereCommuneCeJour(filiere, celluleCandidate.dateAffichage)) {
-                        return false;
-                    }
-
-                    const cellule = filiere.cellules.find(
-                        function (c) {
-                            return (
-                                c.dateAffichage === celluleCandidate.dateAffichage &&
-                                c.creneauOrdre === celluleCandidate.creneauOrdre
-                            );
-                        }
-                    );
-
-                    if (!cellule || cellule.estOccupee !== false) {
-                        return false;
-                    }
-
-                    return !aUnExamenAdjacent(filiere, cellule);
+                if (aDejaUneMatiereCommuneCeJour(filiere, celluleCandidate.dateAffichage)) {
+                    return false;
                 }
-            );
+
+                const idxCellule = filiere.cellules.findIndex(
+                    c => c.dateAffichage === celluleCandidate.dateAffichage && c.creneauOrdre === celluleCandidate.creneauOrdre
+                );
+                if (idxCellule === -1) return false;
+
+                if (!verifierPlaceAvecDuree(filiere, idxCellule, matiereCommune.matiereLibelle)) {
+                    return false;
+                }
+
+                return !aUnExamenAdjacent(filiere, filiere.cellules[idxCellule]);
+            });
 
             if (positionDisponible) {
                 positionsValides.push(celluleCandidate);
             }
         }
+
 
         // -------------------------------------------------
         // 2. Choisir la meilleure position :
@@ -1700,30 +1767,22 @@ function placerMatieresCommunes(planning) {
         // -------------------------------------------------
 
         filieresConcernees.forEach(function (filiereCode) {
-
-            const filiere = planning.filieres.find(
-                function (f) {
-                    return f.filiereCode === filiereCode;
-                }
-            );
-
+            const filiere = planning.filieres.find(f => f.filiereCode === filiereCode);
             if (!filiere) return;
 
-            const cellule = filiere.cellules.find(
-                function (c) {
-                    return (
-                        c.dateAffichage === positionChoisie.dateAffichage &&
-                        c.creneauOrdre === positionChoisie.creneauOrdre
-                    );
-                }
+            const idxCellule = filiere.cellules.findIndex(
+                c => c.dateAffichage === positionChoisie.dateAffichage && c.creneauOrdre === positionChoisie.creneauOrdre
             );
+            if (idxCellule === -1) return;
 
-            if (!cellule) return;
-
-            cellule.matiereLibelle = matiereCommune.matiereLibelle;
-            cellule.estOccupee = true;
-            cellule.estCommune = true;
+            occuperCellulesSelonDuree(filiere, idxCellule, matiereCommune.matiereLibelle, {
+                estCommune: true,
+                regimeCode: matiereCommune.regimeCode || "",
+                semestreCode: matiereCommune.semestreCode || "",
+                filiereCode: filiereCode
+            });
         });
+
 
         console.log(
             "✓ Matière commune placée :",
@@ -1758,76 +1817,48 @@ function placerMatieresCommunes(planning) {
 // =====================================================
 
 
-function trouverPositionPourMatiereSpecifique(planning, filiereCode) {
-
-    // -------------------------------------------------
-    // 1. Rechercher la filière
-    // -------------------------------------------------
+function trouverPositionPourMatiereSpecifique(planning, filiereCode, matiereLibelle = "") {
 
     const filiere = planning.filieres.find(function (f) {
         return f.filiereCode === filiereCode;
     });
 
     if (!filiere) {
-        console.error(
-            "❌ Filière introuvable dans le planning :",
-            filiereCode
-        );
-
+        console.error("❌ Filière introuvable dans le planning :", filiereCode);
         return null;
     }
 
-    // -------------------------------------------------
-    // 2. Calculer la charge globale des créneaux
-    // -------------------------------------------------
-
-    const chargesCreneaux =
-        calculerChargeDesCreneaux(planning);
-
-    console.log(
-        "Charge globale utilisée pour",
-        filiereCode,
-        ":",
-        chargesCreneaux
-    );
-
-    // -------------------------------------------------
-    // 3. Rechercher les cellules disponibles
-    // -------------------------------------------------
+    const chargesCreneaux = calculerChargeDesCreneaux(planning);
 
     const positionsPossibles = filiere.cellules.filter(
-        function (cellule) {
-
-            // Une cellule déjà occupée ne peut pas être utilisée.
+        function (cellule, idx) {
             if (cellule.estOccupee) {
                 return false;
             }
 
-            // Rechercher les cellules du même jour.
+            // Vérifie si la durée (1.5H, 2H ou 3H) tient sur ce créneau (et le suivant si 3H)
+            if (!verifierPlaceAvecDuree(filiere, idx, matiereLibelle)) {
+                return false;
+            }
+
             const cellulesMemeJour = filiere.cellules.filter(
                 function (autre) {
-                    return autre.dateAffichage ===
-                        cellule.dateAffichage;
+                    return autre.dateAffichage === cellule.dateAffichage;
                 }
             );
 
-            // Vérifier le créneau précédent.
             const cellulePrecedente = cellulesMemeJour.find(
                 function (autre) {
-                    return autre.creneauOrdre ===
-                        cellule.creneauOrdre - 1;
+                    return autre.creneauOrdre === cellule.creneauOrdre - 1;
                 }
             );
 
-            // Vérifier le créneau suivant.
             const celluleSuivante = cellulesMemeJour.find(
                 function (autre) {
-                    return autre.creneauOrdre ===
-                        cellule.creneauOrdre + 1;
+                    return autre.creneauOrdre === cellule.creneauOrdre + 1;
                 }
             );
 
-            // Interdire deux examens successifs le même jour.
             if (
                 (cellulePrecedente && cellulePrecedente.estOccupee) ||
                 (celluleSuivante && celluleSuivante.estOccupee)
@@ -1838,6 +1869,7 @@ function trouverPositionPourMatiereSpecifique(planning, filiereCode) {
             return true;
         }
     );
+
 
     // -------------------------------------------------
     // 4. Vérifier qu'une cellule est disponible
@@ -1970,9 +2002,7 @@ function placerMatieresSpecifiques(planning) {
         return planning;
     }
 
-    const matieresSpecifiques =
-        planning.matieresSpecifiques || [];
-
+    const matieresSpecifiques = planning.matieresSpecifiques || [];
     const matieresNonPlacees = [];
 
     if (matieresSpecifiques.length === 0) {
@@ -1980,94 +2010,74 @@ function placerMatieresSpecifiques(planning) {
         return planning;
     }
 
-// -------------------------------------------------
-// 1. PLACEMENT INITIAL
-//    ARRÊT AU PREMIER BLOCAGE
-// -------------------------------------------------
+    // -------------------------------------------------
+    // 1. PLACEMENT INITIAL (avec gestion 1.5H / 2H / 3H)
+    // -------------------------------------------------
 
-for (
-    let i = 0;
-    i < matieresSpecifiques.length;
-    i++
-) {
+    for (let i = 0; i < matieresSpecifiques.length; i++) {
+        const matiere = matieresSpecifiques[i];
+        const filiereCode = matiere.filiereCode;
 
-    const matiere = matieresSpecifiques[i];
-
-    const filiereCode = matiere.filiereCode;
-
-    const position =
-        trouverPositionPourMatiereSpecifique(
+        const position = trouverPositionPourMatiereSpecifique(
             planning,
-            filiereCode
+            filiereCode,
+            matiere.matiereLibelle
         );
 
-    if (!position) {
+        if (!position) {
+            console.warn(
+                "⚠️ Premier blocage détecté :",
+                matiere.matiereLibelle,
+                "|",
+                filiereCode
+            );
+            matieresNonPlacees.push(...matieresSpecifiques.slice(i));
+            break;
+        }
 
-        console.warn(
-            "⚠️ Premier blocage détecté :",
+        const filiereObj = planning.filieres.find(f => f.filiereCode === filiereCode);
+        const idxPos = filiereObj.cellules.indexOf(position);
+
+        occuperCellulesSelonDuree(filiereObj, idxPos, matiere.matiereLibelle, {
+            regimeCode: matiere.regimeCode,
+            semestreCode: matiere.semestreCode,
+            filiereCode: filiereCode
+        });
+
+        console.log(
+            "✓ Matière placée :",
             matiere.matiereLibelle,
             "|",
-            filiereCode
+            filiereCode,
+            "|",
+            position.dateAffichage,
+            "| Créneau",
+            position.creneauOrdre
         );
-
-        matieresNonPlacees.push(
-            ...matieresSpecifiques.slice(i)
-        );
-
-        break;
     }
 
-    position.estOccupee = true;
-    position.matiereLibelle =
-        matiere.matiereLibelle;
-    position.regimeCode =
-        matiere.regimeCode;
-    position.semestreCode =
-        matiere.semestreCode;
-    position.filiereCode =
-        filiereCode;
-
-    console.log(
-        "✓ Matière placée :",
-        matiere.matiereLibelle,
-        "|",
-        filiereCode,
-        "|",
-        position.dateAffichage,
-        "| Créneau",
-        position.creneauOrdre
-    );
-}
-
     // -------------------------------------------------
-    // 2. SAUVEGARDE ET RESTAURATION
+    // 2. SAUVEGARDE ET RESTAURATION PROPRES
     // -------------------------------------------------
+
+    const PROPRIETES_CELLULE = [
+        "estOccupee", "estCommune", "matiereLibelle",
+        "regimeCode", "semestreCode", "filiereCode",
+        "duree", "estDebut3h", "estProlongation3h", "heureFinReelle"
+    ];
 
     function sauvegarderCellule(cellule) {
-
         const sauvegarde = {};
-        const proprietes = [
-            "estOccupee", "estCommune", "matiereLibelle",
-            "regimeCode", "semestreCode", "filiereCode"
-        ];
-
-        proprietes.forEach(function (propriete) {
+        PROPRIETES_CELLULE.forEach(function (propriete) {
             if (Object.prototype.hasOwnProperty.call(cellule, propriete)) {
                 sauvegarde[propriete] = cellule[propriete];
             }
         });
-
         return sauvegarde;
     }
 
     function restaurerCellule(cellule, sauvegarde) {
-
-        const proprietes = [
-            "estOccupee", "estCommune", "matiereLibelle",
-            "regimeCode", "semestreCode", "filiereCode"
-        ];
-
-        proprietes.forEach(function (propriete) {
+        PROPRIETES_CELLULE.forEach(function (propriete) {
             if (Object.prototype.hasOwnProperty.call(sauvegarde, propriete)) {
                 cellule[propriete] = sauvegarde[propriete];
             } else {
@@ -2080,30 +2090,17 @@ for (
     // 3. VÉRIFIER LES CRÉNEAUX SUCCESSIFS
     // -------------------------------------------------
 
-    function positionRespecteContraintes(
-        filiere,
-        cellule
-    ) {
-
+    function positionRespecteContraintes(filiere, cellule) {
         const cellulesMemeJour = filiere.cellules.filter(
-            function (autre) {
-                return autre.dateAffichage ===
-                    cellule.dateAffichage;
-            }
+            autre => autre.dateAffichage === cellule.dateAffichage
         );
 
         const precedente = cellulesMemeJour.find(
-            function (autre) {
-                return autre.creneauOrdre ===
-                    cellule.creneauOrdre - 1;
-            }
+            autre => autre.creneauOrdre === cellule.creneauOrdre - 1
         );
 
         const suivante = cellulesMemeJour.find(
-            function (autre) {
-                return autre.creneauOrdre ===
-                    cellule.creneauOrdre + 1;
-            }
+            autre => autre.creneauOrdre === cellule.creneauOrdre + 1
         );
 
         return !(
@@ -2113,362 +2110,94 @@ for (
     }
 
     // -------------------------------------------------
-    // 4. PERMUTATION :
-    //    ANCIENNE MATIÈRE EN CRÉNEAU 1
-    //    NOUVELLE MATIÈRE EN CRÉNEAU 3
+    // 4. PRÉPARATION DE LA RECHERCHE RÉCURSIVE
     // -------------------------------------------------
 
-    function tenterPermutation(
-        filiere,
-        celluleExistante,
-        ancienneMatiere,
-        nouvelleMatiere,
-        filiereCode
-    ) {
+    let matieresRestantes = matieresNonPlacees.slice();
 
-        if (celluleExistante.creneauOrdre !== 2) {
-            return false;
-        }
+    console.log(
+        "Matières transmises à la stratégie 3 :",
+        matieresRestantes.length
+    );
 
-        const date = celluleExistante.dateAffichage;
-
-        const cellulesMemeJour = filiere.cellules.filter(
-            function (cellule) {
-                return cellule.dateAffichage === date;
-            }
-        );
-
-        const creneau1 = cellulesMemeJour.find(
-            function (cellule) {
-                return cellule.creneauOrdre === 1;
-            }
-        );
-
-        const creneau3 = cellulesMemeJour.find(
-            function (cellule) {
-                return cellule.creneauOrdre === 3;
-            }
-        );
-
-        if (!creneau1 || !creneau3) {
-            return false;
-        }
-
-        if (
-            creneau1.estOccupee ||
-            creneau3.estOccupee
-        ) {
-            return false;
-        }
-
-        const sauvegarde2 =
-            sauvegarderCellule(celluleExistante);
-
-        const sauvegarde1 =
-            sauvegarderCellule(creneau1);
-
-        const sauvegarde3 =
-            sauvegarderCellule(creneau3);
-
-        // Libérer le créneau 2.
-
-        celluleExistante.estOccupee = false;
-        celluleExistante.matiereLibelle = "";
-        celluleExistante.regimeCode = "";
-        celluleExistante.semestreCode = "";
-        celluleExistante.filiereCode = "";
-
-        // Déplacer l'ancienne matière en créneau 1.
-
-        creneau1.estOccupee = true;
-        creneau1.matiereLibelle =
-            ancienneMatiere.matiereLibelle;
-        creneau1.regimeCode =
-            ancienneMatiere.regimeCode;
-        creneau1.semestreCode =
-            ancienneMatiere.semestreCode;
-        creneau1.filiereCode = filiereCode;
-
-        // Placer la nouvelle matière en créneau 3.
-
-        creneau3.estOccupee = true;
-        creneau3.matiereLibelle =
-            nouvelleMatiere.matiereLibelle;
-        creneau3.regimeCode =
-            nouvelleMatiere.regimeCode;
-        creneau3.semestreCode =
-            nouvelleMatiere.semestreCode;
-        creneau3.filiereCode = filiereCode;
-
-        const valide =
-            positionRespecteContraintes(filiere, creneau1) &&
-            positionRespecteContraintes(filiere, creneau3);
-
-        if (!valide) {
-
-            restaurerCellule(celluleExistante, sauvegarde2);
-            restaurerCellule(creneau1, sauvegarde1);
-            restaurerCellule(creneau3, sauvegarde3);
-
-            return false;
-        }
-
-        console.log(
-            "✓ PERMUTATION VALIDÉE :",
-            ancienneMatiere.matiereLibelle,
-            "→ Créneau 1 ;",
-            nouvelleMatiere.matiereLibelle,
-            "→ Créneau 3 ; Date :",
-            date
-        );
-
-        return true;
-    }
-
-   // -------------------------------------------------
-// 5. PRÉPARATION DE LA RECHERCHE RÉCURSIVE
-// -------------------------------------------------
-
-let matieresRestantes =
-    matieresNonPlacees.slice();
-
-console.log(
-    "Matières transmises à la stratégie 3 :",
-    matieresRestantes.length
-);
-   
     // -------------------------------------------------
-    // 6. STRATÉGIE 3 :
-    //    RÉORGANISATION COMPLÈTE PAR FILIÈRE
+    // 5. STRATÉGIE 3 : RÉORGANISATION COMPLÈTE PAR FILIÈRE
     // -------------------------------------------------
 
-    console.log("");
-    console.log("==========================================");
-    console.log("STRATÉGIE 3 : RÉORGANISATION COMPLÈTE");
-    console.log("==========================================");
-    
-// Limite de sécurité pour éviter de bloquer le navigateur.
     const LIMITE_NOEUDS = 300000;
     const LIMITE_APRES_SOLUTION = 3000;
 
-    // -------------------------------------------------
-    // 6.1. IDENTIFIER ET CALCULER TOUS LES CRÉNEAUX
-    //      RÉELS DU CALENDRIER EN COURS
-    // -------------------------------------------------
-
-   
-
     function calculerChargesGlobales() {
-
         const charges = {};
-
-        // Recenser tous les créneaux réels du calendrier.
-
         planning.filieres.forEach(function (filiere) {
-
             filiere.cellules.forEach(function (cellule) {
-
                 const cle = obtenirCleCreneau(cellule);
-
-                if (charges[cle] === undefined) {
-                    charges[cle] = 0;
-                }
+                if (charges[cle] === undefined) charges[cle] = 0;
+                if (cellule.estOccupee) charges[cle]++;
             });
         });
-
-        // Compter les matières de toutes les filières.
-
-        planning.filieres.forEach(function (filiere) {
-
-            filiere.cellules.forEach(function (cellule) {
-
-                if (cellule.estOccupee) {
-
-                    const cle = obtenirCleCreneau(cellule);
-
-                    charges[cle]++;
-                }
-            });
-        });
-
         return charges;
     }
 
-    // -------------------------------------------------
-    // 6.2. ÉVALUATION DE L'ÉQUILIBRAGE GLOBAL
-    // -------------------------------------------------
-
     function evaluerEquilibrageGlobal() {
-
         const charges = calculerChargesGlobales();
-
         const valeurs = Object.values(charges);
-
-        if (valeurs.length === 0) {
-            return {
-                ecart: 0,
-                dispersion: 0
-            };
-        }
+        if (valeurs.length === 0) return { ecart: 0, dispersion: 0 };
 
         const maximum = Math.max(...valeurs);
         const minimum = Math.min(...valeurs);
+        const moyenne = valeurs.reduce((total, v) => total + v, 0) / valeurs.length;
+        const dispersion = valeurs.reduce((total, v) => total + Math.pow(v - moyenne, 2), 0);
 
-        const moyenne =
-            valeurs.reduce(function (total, valeur) {
-                return total + valeur;
-            }, 0) / valeurs.length;
-
-        const dispersion =
-            valeurs.reduce(function (total, valeur) {
-
-                return total +
-                    Math.pow(valeur - moyenne, 2);
-
-            }, 0);
-
-        return {
-            ecart: maximum - minimum,
-            dispersion: dispersion
-        };
+        return { ecart: maximum - minimum, dispersion: dispersion };
     }
 
-    // -------------------------------------------------
-    // 6.3. COMPARER DEUX ORGANISATIONS COMPLÈTES
-    // -------------------------------------------------
-
     function meilleureOrganisation(score, meilleurScore) {
-
-        if (!meilleurScore) {
-            return true;
-        }
-
-        if (score.ecart < meilleurScore.ecart) {
-            return true;
-        }
-
-        if (
-            score.ecart === meilleurScore.ecart &&
-            score.dispersion < meilleurScore.dispersion
-        ) {
-            return true;
-        }
-
+        if (!meilleurScore) return true;
+        if (score.ecart < meilleurScore.ecart) return true;
+        if (score.ecart === meilleurScore.ecart && score.dispersion < meilleurScore.dispersion) return true;
         return false;
     }
 
-    // -------------------------------------------------
-    // 6.4. IDENTIFIER LES FILIÈRES EN DIFFICULTÉ
-    // -------------------------------------------------
-
     const filieresAReorganiser = [
-        ...new Set(
-            matieresRestantes.map(function (matiere) {
-                return matiere.filiereCode;
-            })
-        )
+        ...new Set(matieresRestantes.map(matiere => matiere.filiereCode))
     ];
 
-    console.log("==========================================");
-console.log("DIAGNOSTIC DES CODES FILIÈRES");
-console.log("==========================================");
-
-console.table(
-    [...new Set(
-        matieresSpecifiques.map(m => m.filiereCode)
-    )].map(code => ({
-        code: JSON.stringify(code),
-        matieres: matieresSpecifiques.filter(
-            m => m.filiereCode === code
-        ).length,
-        filiereDansPlanning: planning.filieres.some(
-            f => f.filiereCode === code
-        )
-    }))
-);
-
-    console.log(
-    "Matières restantes avant stratégie 3 :",
-    matieresRestantes.length
-);
-
-console.log(
-    "Filières à réorganiser :",
-    filieresAReorganiser
-);
-
     filieresAReorganiser.forEach(function (filiereCode) {
-
-        const filiere = planning.filieres.find(
-            function (f) {
-                return f.filiereCode === filiereCode;
-            }
-        );
-
-        if (!filiere) {
-            return;
-        }
-
-        console.log("");
-        console.log(
-            "🔎 Réorganisation de la filière :",
-            filiereCode
-        );
-
-        // Toutes les matières spécifiques de cette filière,
-        // y compris celles déjà placées.
+        const filiere = planning.filieres.find(f => f.filiereCode === filiereCode);
+        if (!filiere) return;
 
         const matieresFiliere = matieresSpecifiques.filter(
-            function (matiere) {
-                return matiere.filiereCode === filiereCode;
-            }
+            matiere => matiere.filiereCode === filiereCode
         );
 
         const libellesSpecifiques = new Set(
-            matieresFiliere.map(function (matiere) {
-                return matiere.matiereLibelle;
-            })
+            matieresFiliere.map(matiere => matiere.matiereLibelle)
         );
 
-        // -------------------------------------------------
-        // SAUVEGARDE DE L'ÉTAT INITIAL
-        // -------------------------------------------------
+        // Sauvegarde de l'état initial
+        const sauvegardesFiliere = filiere.cellules.map(cellule => sauvegarderCellule(cellule));
 
-        const sauvegardesFiliere =
-            filiere.cellules.map(function (cellule) {
-                return sauvegarderCellule(cellule);
-            });
-
-        // -------------------------------------------------
-        // LIBÉRER UNIQUEMENT LES MATIÈRES SPÉCIFIQUES
-        // -------------------------------------------------
-
+        // Libérer uniquement les matières spécifiques (y compris les prolongations 3H)
         filiere.cellules.forEach(function (cellule) {
-
-            if (
-                cellule.estOccupee &&
-                !cellule.estCommune &&
-                libellesSpecifiques.has(cellule.matiereLibelle)
-            ) {
-
+            if (cellule.estOccupee && !cellule.estCommune && libellesSpecifiques.has(cellule.matiereLibelle)) {
                 cellule.estOccupee = false;
                 cellule.matiereLibelle = "";
                 cellule.regimeCode = "";
                 cellule.semestreCode = "";
                 cellule.filiereCode = "";
+                delete cellule.duree;
+                delete cellule.estDebut3h;
+                delete cellule.estProlongation3h;
+                delete cellule.heureFinReelle;
             }
         });
 
-               // -------------------------------------------------
-        // VARIABLES DE RECHERCHE
-        // -------------------------------------------------
         let noeudsVisites = 0;
         let noeudsPremiereSolution = 0;
         let rechercheInterrompue = false;
-
         let meilleureAffectation = null;
         let meilleurScore = null;
-
         const affectationCourante = [];
 
         function capaciteRestanteFiliere() {
@@ -2495,17 +2224,11 @@ console.log(
             return maxPossible;
         }
 
-        // -------------------------------------------------
-        // 6.5. RECHERCHE RÉCURSIVE
-        // -------------------------------------------------
-
         function rechercherOrganisation(matieresRestantesRecherche) {
-
             if (noeudsVisites >= LIMITE_NOEUDS) {
                 rechercheInterrompue = true;
                 return;
             }
-
             if (meilleureAffectation && (noeudsVisites - noeudsPremiereSolution) >= LIMITE_APRES_SOLUTION) {
                 return;
             }
@@ -2516,283 +2239,102 @@ console.log(
                 return;
             }
 
-            // Toutes les matières sont placées :
-            // évaluer cette organisation complète.
-
-
             if (matieresRestantesRecherche.length === 0) {
-
                 const score = evaluerEquilibrageGlobal();
-
                 if (meilleureOrganisation(score, meilleurScore)) {
-
-                    if (!meilleureAffectation) {
-                        noeudsPremiereSolution = noeudsVisites;
-                    }
-
+                    if (!meilleureAffectation) noeudsPremiereSolution = noeudsVisites;
                     meilleurScore = score;
-
-                    meilleureAffectation =
-                        affectationCourante.slice();
-
+                    meilleureAffectation = affectationCourante.slice();
                 }
-
                 return;
             }
 
-            // ---------------------------------------------
-            // CHOIX DE LA PROCHAINE MATIÈRE
-            // ---------------------------------------------
+            const meilleureMatiere = matieresRestantesRecherche[0];
 
-            // Les matières spécifiques d'une même filière
-            // ayant les mêmes contraintes, on conserve
-            // un ordre fixe pour éviter les permutations
-            // inutiles de matières.
-
-            const meilleureMatiere =
-                matieresRestantesRecherche[0];
-
-            const meilleuresCellules =
-    filiere.cellules.filter(
-        function (cellule) {
-
-            return (
-                !cellule.estOccupee &&
-                !cellule.estCommune &&
-                positionRespecteContraintes(
-                    filiere,
-                    cellule
-                )
-            );
-        }
-    );
-
-            if (meilleuresCellules.length === 0) {
-                return;
-            }
-
-            // ---------------------------------------------
-            // ORDRE DES CANDIDATS :
-            // PRIVILÉGIER LES CRÉNEAUX LES MOINS CHARGÉS
-            // ---------------------------------------------
-
-            const chargesActuelles =
-                calculerChargesGlobales();
-
-            meilleuresCellules.sort(function (a, b) {
-
-                const chargeA =
-                    chargesActuelles[obtenirCleCreneau(a)] || 0;
-
-                const chargeB =
-                    chargesActuelles[obtenirCleCreneau(b)] || 0;
-
-                return chargeA - chargeB;
-            });
-
-
-            // ---------------------------------------------
-            // ESSAYER CHAQUE POSITION
-            // ---------------------------------------------
-
-           const nouvellesMatieres =
-               matieresRestantesRecherche.slice(1);
-            
-            for (
-                let i = 0;
-                i < meilleuresCellules.length;
-                i++
-            ) {
-
-                if (rechercheInterrompue) {
-                    break;
-                }
-
-                const cellule = meilleuresCellules[i];
-
-                const sauvegarde =
-                    sauvegarderCellule(cellule);
-
-                // Placer la matière.
-
-                cellule.estOccupee = true;
-                cellule.estCommune = false;
-                cellule.matiereLibelle =
-                    meilleureMatiere.matiereLibelle;
-                cellule.regimeCode =
-                    meilleureMatiere.regimeCode;
-                cellule.semestreCode =
-                    meilleureMatiere.semestreCode;
-                cellule.filiereCode = filiereCode;
-
-                affectationCourante.push({
-                    cellule: cellule,
-                    matiere: meilleureMatiere
-                });
-
-                // Continuer la recherche.
-
-                rechercherOrganisation(nouvellesMatieres);
-
-                // Retour en arrière :
-                // restaurer exactement la cellule essayée.
-
-                affectationCourante.pop();
-
-                restaurerCellule(cellule, sauvegarde);
-            }
-        }
-
-        // -------------------------------------------------
-        // 6.6. LANCER LA RECHERCHE
-        // -------------------------------------------------
-
-        rechercherOrganisation(matieresFiliere);
-
-        // -------------------------------------------------
-        // 6.7. RESTAURER L'ÉTAT INITIAL
-        // -------------------------------------------------
-
-        filiere.cellules.forEach(function (cellule, index) {
-
-            restaurerCellule(
-                cellule,
-                sauvegardesFiliere[index]
-            );
-        });
-
-        // -------------------------------------------------
-        // 6.8. APPLIQUER LA MEILLEURE SOLUTION
-        // -------------------------------------------------
-
-        if (meilleureAffectation) {
-
-            // Libérer à nouveau les anciennes positions spécifiques.
-
-            filiere.cellules.forEach(function (cellule) {
-
-                if (
-                    cellule.estOccupee &&
+            const meilleuresCellules = filiere.cellules.filter(function (cellule, idx) {
+                return (
+                    !cellule.estOccupee &&
                     !cellule.estCommune &&
-                    libellesSpecifiques.has(cellule.matiereLibelle)
-                ) {
-
-                    cellule.estOccupee = false;
-                    cellule.matiereLibelle = "";
-                    cellule.regimeCode = "";
-                    cellule.semestreCode = "";
-                    cellule.filiereCode = "";
-                }
+                    positionRespecteContraintes(filiere, cellule) &&
+                    verifierPlaceAvecDuree(filiere, idx, meilleureMatiere.matiereLibelle)
+                );
             });
 
-            // Installer la meilleure organisation trouvée.
+            if (meilleuresCellules.length === 0) return;
 
-            meilleureAffectation.forEach(function (affectation) {
+            const chargesActuelles = calculerChargesGlobales();
+            meilleuresCellules.sort(function (a, b) {
+                const chargeA = chargesActuelles[obtenirCleCreneau(a)] || 0;
+                const chargeB = chargesActuelles[obtenirCleCreneau(b)] || 0;
 
-                const cellule = affectation.cellule;
-                const matiere = affectation.matiere;
-
-                cellule.estOccupee = true;
-                cellule.estCommune = false;
-                cellule.matiereLibelle =
-                    matiere.matiereLibelle;
-                cellule.regimeCode =
-                    matiere.regimeCode;
-                cellule.semestreCode =
-                    matiere.semestreCode;
-                cellule.filiereCode = filiereCode;
-            });
-
-            // Toutes les matières spécifiques de cette filière
-            // sont désormais placées.
-
-            matieresRestantes = matieresRestantes.filter(
-                function (matiere) {
-                    return matiere.filiereCode !== filiereCode;
-                }
-            );
-
-            console.log(
-                "✓ RÉORGANISATION RÉUSSIE :",
-                filiereCode
-            );
-
-            console.log(
-                "Nombre de matières placées :",
-                meilleureAffectation.length
-            );
-
-            console.log(
-                "Meilleur écart global :",
-                meilleurScore.ecart
-            );
-
-            console.log(
-                "Dispersion globale :",
-                meilleurScore.dispersion
-            );
-
-        } else {
-
-            console.warn(
-                "⚠️ Aucune organisation complète trouvée pour :",
-                filiereCode
-            );
-
-            if (rechercheInterrompue) {
-
-                console.warn(
-                    "Recherche interrompue par la limite de calcul.",
-                    "L'impossibilité n'est pas démontrée."
-                );
-
-            } else {
-
-                console.warn(
-                    "Recherche exhaustive : aucune organisation complète valide."
-                );
-            }
-        }
-
-        console.log(
-            "Nœuds de recherche visités :",
-            noeudsVisites
-        );
-
-        if (rechercheInterrompue && meilleureAffectation) {
-
-            console.warn(
-                "⚠️ Une solution complète a été trouvée,",
-                "mais l'optimisation globale n'est pas exhaustive."
-            );
-        }
-    });
-
-
-    // -------------------------------------------------
-    // 7. BILAN FINAL
-    // -------------------------------------------------
-
-    console.log("------------------------------------------");
-    console.log(
-        "MATIÈRES NON AFFECTÉES :",
-        matieresRestantes.length
-    );
-
-    matieresRestantes.forEach(function (matiere) {
-        console.warn(
-            "❌ Non affectée :",
-            matiere.matiereLibelle,
-            "| Filière :",
-            matiere.filiereCode
-        );
-    });
-
-    console.log("------------------------------------------");
-    console.log("FIN DU PLACEMENT DES MATIÈRES SPÉCIFIQUES");
-    console.log("------------------------------------------");
-
-    return planning;
+return chargeA - chargeB;
+});
+const nouvellesMatieres = matieresRestantesRecherche.slice(1);
+for (let i = 0; i < meilleuresCellules.length; i++) {
+if (rechercheInterrompue) break;
+const cellule = meilleuresCellules[i];
+const idxCell = filiere.cellules.indexOf(cellule);
+const celluleSuivante = filiere.cellules[idxCell + 1];
+const sauvegarde = sauvegarderCellule(cellule);
+const sauvegardeSuivante = celluleSuivante ? sauvegarderCellule(celluleSuivante) : null;
+occuperCellulesSelonDuree(filiere, idxCell, meilleureMatiere.matiereLibelle, {
+estCommune: false,
+regimeCode: meilleureMatiere.regimeCode,
+semestreCode: meilleureMatiere.semestreCode,
+filiereCode: filiereCode
+});
+affectationCourante.push({
+idxCellule: idxCell,
+matiere: meilleureMatiere
+});
+rechercherOrganisation(nouvellesMatieres);
+affectationCourante.pop();
+restaurerCellule(cellule, sauvegarde);
+if (celluleSuivante && sauvegardeSuivante) {
+restaurerCellule(celluleSuivante, sauvegardeSuivante);
+}
+}
+}
+rechercherOrganisation(matieresFiliere);
+// Restaurer l'état initial avant d'appliquer la solution retenue
+filiere.cellules.forEach(function (cellule, index) {
+restaurerCellule(cellule, sauvegardesFiliere[index]);
+});
+if (meilleureAffectation) {
+filiere.cellules.forEach(function (cellule) {
+if (cellule.estOccupee && !cellule.estCommune && libellesSpecifiques.has(cellule.matiereLibelle)) {
+cellule.estOccupee = false;
+cellule.matiereLibelle = "";
+cellule.regimeCode = "";
+cellule.semestreCode = "";
+cellule.filiereCode = "";
+delete cellule.duree;
+delete cellule.estDebut3h;
+delete cellule.estProlongation3h;
+delete cellule.heureFinReelle;
+}
+});
+meilleureAffectation.forEach(function (affectation) {
+const matiere = affectation.matiere;
+occuperCellulesSelonDuree(filiere, affectation.idxCellule, matiere.matiereLibelle, {
+estCommune: false,
+regimeCode: matiere.regimeCode,
+semestreCode: matiere.semestreCode,
+filiereCode: filiereCode
+});
+});
+matieresRestantes = matieresRestantes.filter(
+matiere => matiere.filiereCode !== filiereCode
+);
+console.log("✓ RÉORGANISATION RÉUSSIE :", filiereCode);
+} else {
+console.warn("⚠️ Aucune organisation complète trouvée pour :", filiereCode);
+}
+});
+console.log("------------------------------------------");
+console.log("MATIÈRES NON AFFECTÉES :", matieresRestantes.length);
+console.log("------------------------------------------");
+return planning;
 }
 
 
