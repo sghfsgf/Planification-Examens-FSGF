@@ -2471,3 +2471,205 @@ alert("❌ Erreur lors de l'ajout : " + erreur.message);
         lierBoutonSuppressionCalendrier();
     }
 })();
+/* =====================================================
+   RECHERCHE DE LOCAL OU DE MATIÈRE DANS LE CALENDRIER AFFICHÉ
+===================================================== */
+(function installerRechercheCalendrierAdmin() {
+    const styleRecherche = document.createElement("style");
+    styleRecherche.textContent = `
+        @media print {
+            #zoneRechercheCalendrierAdmin,
+            #resultatsRechercheCalendrierAdmin {
+                display: none !important;
+            }
+        }
+    `;
+    document.head.appendChild(styleRecherche);
+
+    function normaliserTexte(str) {
+        return String(str || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+    }
+
+    function initialiserZoneRecherche() {
+        const btnSupprimerCal = document.getElementById("btnSupprimerCeCalendrierAdmin");
+        if (!btnSupprimerCal || document.getElementById("zoneRechercheCalendrierAdmin")) {
+            return;
+        }
+
+        const conteneurRecherche = document.createElement("span");
+        conteneurRecherche.id = "zoneRechercheCalendrierAdmin";
+        conteneurRecherche.style.cssText =
+            "display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; vertical-align: middle;";
+
+        const inputRecherche = document.createElement("input");
+        inputRecherche.type = "text";
+        inputRecherche.id = "inputRechercheCalendrierAdmin";
+        inputRecherche.placeholder = "🔍 Local ou matière...";
+        inputRecherche.style.cssText =
+            "padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; min-width: 210px;";
+
+        const btnRechercher = document.createElement("button");
+        btnRechercher.type = "button";
+        btnRechercher.id = "btnRechercherCalendrierAdmin";
+        btnRechercher.textContent = "Rechercher";
+        btnRechercher.style.cssText =
+            "padding: 8px 14px; background-color: #0284c7; color: #ffffff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;";
+
+        conteneurRecherche.appendChild(inputRecherche);
+        conteneurRecherche.appendChild(btnRechercher);
+        btnSupprimerCal.parentNode.insertBefore(conteneurRecherche, btnSupprimerCal.nextSibling);
+
+        function executerRecherche() {
+            const saisieBrute = inputRecherche.value.trim();
+            const terme = normaliserTexte(saisieBrute);
+
+            if (!terme) {
+                alert("⚠️ Veuillez saisir un local (ex. Amphi 1) ou une partie du nom d'une matière.");
+                inputRecherche.focus();
+                return;
+            }
+
+            const planning = window.planningCalendrierAdmin;
+            if (!planning || !Array.isArray(planning.filieres) || planning.filieres.length === 0) {
+                alert("⚠️ Aucun calendrier n'est actuellement affiché. Sélectionnez les 4 filtres et cliquez sur « Afficher le calendrier ».");
+                inputRecherche.value = "";
+                return;
+            }
+
+            let zoneEtat = document.getElementById("etatCalendrierAdmin");
+            if (!zoneEtat) {
+                retourCalendrier("Sélectionnez les filtres du calendrier.");
+                zoneEtat = document.getElementById("etatCalendrierAdmin");
+            }
+
+            let zoneResultats = document.getElementById("resultatsRechercheCalendrierAdmin");
+            if (!zoneResultats) {
+                zoneResultats = document.createElement("div");
+                zoneResultats.id = "resultatsRechercheCalendrierAdmin";
+                zoneResultats.style.marginTop = "14px";
+                zoneEtat.parentNode.insertBefore(zoneResultats, zoneEtat.nextSibling);
+            }
+
+            const resultats = [];
+
+            planning.filieres.forEach((filiere) => {
+                const codeFiliere = filiere.filiereCode || "-";
+                const listeAmphis = Array.isArray(filiere.amphis) ? filiere.amphis : [];
+                const texteAmphis = listeAmphis.length > 0 ? listeAmphis.join(" || ") : "Non affecté";
+                const correspondLocal = listeAmphis.some((a) => normaliserTexte(a).includes(terme));
+
+                (filiere.cellules || []).forEach((cellule) => {
+                    if (!cellule.estOccupee) return;
+
+                    const libelleMatiere = cellule.matiereLibelle || "";
+                    const correspondMatiere = normaliserTexte(libelleMatiere).includes(terme);
+
+                    if (correspondLocal || correspondMatiere) {
+                        const dateObj = normaliserDateCellule(cellule.dateAffichage || cellule.date);
+                        const dateFormatee = dateObj ? formaterDateLongue(dateObj) : (cellule.dateAffichage || "-");
+                        const horaire = `${cellule.heureDebutAffichage || ""} - ${cellule.heureFinAffichage || ""}`;
+
+                        resultats.push({
+                            filiere: codeFiliere,
+                            amphis: texteAmphis,
+                            date: dateFormatee,
+                            creneau: horaire,
+                            matiere: libelleMatiere
+                        });
+                    }
+                });
+            });
+
+            if (resultats.length === 0) {
+                zoneResultats.innerHTML = `
+                    <div style="padding: 12px 16px; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>Aucun résultat trouvé pour <strong>« ${saisieBrute} »</strong> dans le calendrier <strong>${planning.niveauCode || ""} (${planning.sessionCode || ""})</strong>.</span>
+                        <button type="button" onclick="document.getElementById('resultatsRechercheCalendrierAdmin').remove()" style="background: none; border: none; font-weight: bold; cursor: pointer; color: #92400e;">✖</button>
+                    </div>
+                `;
+            } else {
+                const lignesHtml = resultats
+                    .map(
+                        (r) => `
+                        <tr>
+                            <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: 600;">${r.filiere}</td>
+                            <td style="padding: 8px 10px; border: 1px solid #cbd5e1; color: #0369a1; font-weight: 600;">${r.amphis}</td>
+                            <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">${r.date}</td>
+                            <td style="padding: 8px 10px; border: 1px solid #cbd5e1; white-space: nowrap;">${r.creneau}</td>
+                            <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">${r.matiere}</td>
+                        </tr>`
+                    )
+                    .join("");
+
+                zoneResultats.innerHTML = `
+                    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <strong style="color: #0f172a; font-size: 15px;">
+                                🔎 Résultats pour « <span style="color: #0284c7;">${saisieBrute}</span> » (${resultats.length} trouvé${resultats.length > 1 ? "s" : ""})
+                            </strong>
+                            <button type="button" onclick="document.getElementById('resultatsRechercheCalendrierAdmin').remove()" style="padding: 4px 10px; background: #e2e8f0; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">
+                                Fermer ✖
+                            </button>
+                        </div>
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; background: #ffffff; font-size: 14px;">
+                                <thead>
+                                    <tr style="background: #e0f2fe; text-align: left; color: #0c4a6e;">
+                                        <th style="padding: 8px 10px; border: 1px solid #cbd5e1;">Filière</th>
+                                        <th style="padding: 8px 10px; border: 1px solid #cbd5e1;">Local / Amphi</th>
+                                        <th style="padding: 8px 10px; border: 1px solid #cbd5e1;">Date</th>
+                                        <th style="padding: 8px 10px; border: 1px solid #cbd5e1;">Créneau</th>
+                                        <th style="padding: 8px 10px; border: 1px solid #cbd5e1;">Matière</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${lignesHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Nettoyage automatique de la zone de recherche
+            inputRecherche.value = "";
+            inputRecherche.focus();
+        }
+
+        btnRechercher.addEventListener("click", executerRecherche);
+        inputRecherche.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                executerRecherche();
+            }
+        });
+
+        // Nettoyage avec la touche Échap
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                inputRecherche.value = "";
+                document.getElementById("resultatsRechercheCalendrierAdmin")?.remove();
+            }
+        });
+
+        // Nettoyage lors d'un changement de filtre
+        [
+            "niveauCalendrierAdmin",
+            "semestreCalendrierAdmin",
+            "regimeCalendrierAdmin",
+            "sessionCalendrierAdmin"
+        ].forEach((id) => {
+            document.getElementById(id)?.addEventListener("change", () => {
+                inputRecherche.value = "";
+document.getElementById("resultatsRechercheCalendrierAdmin")?.remove();
+});
+});
+}
+if (document.readyState === "loading") {
+document.addEventListener("DOMContentLoaded", initialiserZoneRecherche);
+} else {
+initialiserZoneRecherche();
+}
+})();
