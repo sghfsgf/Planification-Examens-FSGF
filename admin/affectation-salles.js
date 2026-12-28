@@ -203,18 +203,35 @@ function infosExamens(filiere) {
 function clesExamens(filiere) {
     return infosExamens(filiere).liste;
 }
+// Vérifie si une filière passe une épreuve de 3h sur ce créneau (début ou prolongation)
+function estCreneau3Heures(filiere, cleCreneau) {
+    return (filiere.cellules || []).some(c => {
+        if (!c || !c.estOccupee) return false;
+        if (cleCreneauAffectation(c) !== cleCreneau) return false;
+        return c.estDebut3h === true || c.estProlongation3h === true || Number(c.duree) >= 3;
+    });
+}
 
-    function capaciteRestanteLocal(filiere, code, salles, affectations) {
+function capaciteRestanteLocal(filiere, code, salles, affectations) {
     const capacite = capaciteMaxAutorisee(salles.find(s => s.code === code).capacite);
     let restant = capacite;
 
     for (const cle of clesExamens(filiere)) {
+        const moiEn3h = estCreneau3Heures(filiere, cle);
         let utilise = 0;
+
         for (const a of affectations) {
             if (!a.locaux.includes(code) || !infosExamens(a.filiere).ensemble.has(cle)) continue;
             if (!filiere.niveauCode || !a.filiere.niveauCode) throw new Error("Niveau canonique de réservation absent.");
-            // Un local ne peut pas être partagé entre deux niveaux au même créneau.
+
+            // 1. Partage entre niveaux différents interdit
             if (filiere.niveauCode !== a.filiere.niveauCode) return 0;
+
+            // 2. ZÉRO COHABITATION SI ÉPREUVE DE 3H (éviter le bruit au 1er ou 2e créneau)
+            if (moiEn3h || estCreneau3Heures(a.filiere, cle)) {
+                return 0; // Local verrouillé à 100 % sur les 2 créneaux
+            }
+
             const r = a.repartitionLocaux || a.filiere.repartitionLocaux;
             if (!Array.isArray(r)) throw new Error("Répartition de réservation absente.");
             utilise += r.find(x => x.codeLocal === code)?.effectif || 0;
@@ -223,6 +240,7 @@ function clesExamens(filiere) {
     }
     return Math.max(0, restant);
 }
+
 
 function reservationsHorsSelection(documents, selection, salles, effectifs = []) {
     const ids = new Set(selection.map(d => d.id)), resultat = [];
@@ -294,21 +312,41 @@ function verifierAffectationsPartagees(elements, salles, effectifs, reservations
     const charges = new Map();
     [...reservations, ...affectations].forEach(a => {
         clesExamens(a.filiere).forEach(cle => {
+            const aUne3h = estCreneau3Heures(a.filiere, cle);
             a.repartitionLocaux.forEach(r => {
                 const k = r.codeLocal + "|" + cle;
-                if (!charges.has(k)) charges.set(k, { code: r.codeLocal, cle, total: 0, selection: false, filieres: [], niveaux: new Set() });
+                if (!charges.has(k)) {
+                    charges.set(k, {
+                        code: r.codeLocal,
+                        cle,
+                        total: 0,
+                        selection: false,
+                        filieres: [],
+                        niveaux: new Set(),
+                        contient3h: false
+                    });
+                }
                 const charge = charges.get(k);
                 charge.niveaux.add(a.filiere.niveauCode);
                 charge.total += r.effectif;
                 charge.selection ||= affectations.includes(a);
+                charge.contient3h ||= aUne3h;
                 charge.filieres.push(a.calendrierId + "/" + a.filiere.filiereCode);
             });
         });
     });
     charges.forEach(c => {
-        if (c.selection && (c.niveaux.size !== 1 || c.niveaux.has(undefined))) anomalies.push("Partage entre niveaux différents interdit : " + c.code + " / " + c.cle);
-        if (c.selection && c.total > capaciteMaxAutorisee(salles.find(s => s.code === c.code).capacite)) anomalies.push("Capacité cumulée dépassée : " + c.code + " / " + c.cle + " — " + c.total + " étudiants (" + c.filieres.join(", ") + ")");
+        if (c.selection && (c.niveaux.size !== 1 || c.niveaux.has(undefined))) {
+            anomalies.push("Partage entre niveaux différents interdit : " + c.code + " / " + c.cle);
+        }
+        if (c.selection && c.contient3h && c.filieres.length > 1) {
+            anomalies.push("Cohabitation interdite pendant une épreuve de 3h (bruit) : " + c.code + " / " + c.cle + " (" + c.filieres.join(", ") + ")");
+        }
+        if (c.selection && c.total > capaciteMaxAutorisee(salles.find(s => s.code === c.code).capacite)) {
+            anomalies.push("Capacité cumulée dépassée : " + c.code + " / " + c.cle + " — " + c.total + " étudiants (" + c.filieres.join(", ") + ")");
+        }
     });
+
     return anomalies;
 }
 
@@ -1234,33 +1272,82 @@ function affecterLocauxFixes(
 
 window.affecterLocauxFixes = affecterLocauxFixes;
 
-function celluleRespecteContraintesDeplacement(filiere, celluleCandidate) {
+function celluleRespecteContraintesDeplacement(filiere, celluleCandidate, est3h = false) {
     if (!celluleCandidate || celluleCandidate.estOccupee) return false;
+    const idx = filiere.cellules.indexOf(celluleCandidate);
     const ordre = Number(celluleCandidate.creneauOrdre);
     const cleDateCandidate = jourCivilCelluleAffectation(celluleCandidate);
+
+    if (!est3h) {
+        return !filiere.cellules.some(function (autre) {
+            if (!autre || !autre.estOccupee) return false;
+            if (jourCivilCelluleAffectation(autre) !== cleDateCandidate) return false;
+            return Math.abs(Number(autre.creneauOrdre) - ordre) <= 1;
+        });
+    }
+
+    const celluleSuivante = filiere.cellules[idx + 1];
+    if (!celluleSuivante || celluleSuivante.estOccupee) return false;
+    if (jourCivilCelluleAffectation(celluleSuivante) !== cleDateCandidate) return false;
+    if (Number(celluleSuivante.creneauOrdre) !== ordre + 1) return false;
 
     return !filiere.cellules.some(function (autre) {
         if (!autre || !autre.estOccupee) return false;
         if (jourCivilCelluleAffectation(autre) !== cleDateCandidate) return false;
-        // Interdit : même créneau ou créneaux successifs le même jour
-        return Math.abs(Number(autre.creneauOrdre) - ordre) <= 1;
+        const ordAutre = Number(autre.creneauOrdre);
+        return ordAutre >= ordre - 1 && ordAutre <= ordre + 2;
     });
 }
 
-function deplacerMatiereEntreCellules(filiere, source, cible) {
-    cible.estOccupee = true;
-    cible.estCommune = false;
-    cible.matiereLibelle = source.matiereLibelle;
-    cible.regimeCode = source.regimeCode || "";
-    cible.semestreCode = source.semestreCode || "";
-    cible.filiereCode = filiere.filiereCode;
+function deplacerBlocMatiere(filiere, idxSource, idxCible) {
+    const src1 = filiere.cellules[idxSource];
+    const cib1 = filiere.cellules[idxCible];
+    const est3h = src1.estDebut3h === true || Number(src1.duree) >= 3;
 
-    source.estOccupee = false;
-    source.estCommune = false;
-    source.matiereLibelle = "";
-    source.regimeCode = "";
-    source.semestreCode = "";
-    source.filiereCode = "";
+    cib1.estOccupee = true;
+    cib1.estCommune = false;
+    cib1.matiereLibelle = src1.matiereLibelle;
+    cib1.regimeCode = src1.regimeCode || "";
+    cib1.semestreCode = src1.semestreCode || "";
+    cib1.filiereCode = filiere.filiereCode;
+    if (src1.duree) cib1.duree = src1.duree;
+    if (src1.estDebut3h) cib1.estDebut3h = true;
+
+    src1.estOccupee = false;
+    src1.estCommune = false;
+    src1.matiereLibelle = "";
+    src1.regimeCode = "";
+    src1.semestreCode = "";
+    src1.filiereCode = "";
+    delete src1.duree;
+    delete src1.estDebut3h;
+    delete src1.heureFinReelle;
+
+    if (est3h) {
+        const src2 = filiere.cellules[idxSource + 1];
+        const cib2 = filiere.cellules[idxCible + 1];
+
+        cib2.estOccupee = true;
+        cib2.estCommune = false;
+        cib2.matiereLibelle = cib1.matiereLibelle;
+        cib2.regimeCode = cib1.regimeCode;
+        cib2.semestreCode = cib1.semestreCode;
+        cib2.filiereCode = filiere.filiereCode;
+        cib2.duree = cib1.duree;
+        cib2.estProlongation3h = true;
+
+        if (src2) {
+            src2.estOccupee = false;
+            src2.estCommune = false;
+            src2.matiereLibelle = "";
+            src2.regimeCode = "";
+            src2.semestreCode = "";
+            src2.filiereCode = "";
+            delete src2.duree;
+            delete src2.estProlongation3h;
+            delete src2.heureFinReelle;
+        }
+    }
 
     _cacheExamens.delete(filiere);
 }
@@ -1271,7 +1358,9 @@ function calculerEcartEquilibragePlanning(planning) {
         (filiere.cellules || []).forEach(function (cellule) {
             const cle = cleCreneauAffectation(cellule);
             if (charges[cle] === undefined) charges[cle] = 0;
-            if (cellule.estOccupee === true) charges[cle]++;
+            if (cellule.estOccupee === true && cellule.estProlongation3h !== true) {
+                charges[cle]++;
+            }
         });
     });
     const valeurs = Object.values(charges);
@@ -1294,7 +1383,7 @@ function tenterAffectationAvecDeplacementMatieres(
         return { resultat: resultatInitial, deplacements: [] };
     }
 
-     const deplacementsEffectues = [];
+    const deplacementsEffectues = [];
     let meilleurResultat = resultatInitial;
     const paliersEcart = new Array(2, 3, 4, 5, 6);
 
@@ -1309,9 +1398,8 @@ function tenterAffectationAvecDeplacementMatieres(
             const filiere = planning.filieres.find(f => f.filiereCode === codeFiliere);
             if (!filiere) continue;
 
-            // Ne jamais déplacer les matières communes (estCommune !== true)
             const cellulesSources = filiere.cellules.filter(
-                c => c.estOccupee === true && c.estCommune !== true
+                c => c.estOccupee === true && c.estCommune !== true && c.estProlongation3h !== true
             );
 
             let resolu = false;
@@ -1319,23 +1407,27 @@ function tenterAffectationAvecDeplacementMatieres(
             for (const source of cellulesSources) {
                 if (resolu) break;
 
+                const est3h = source.estDebut3h === true || Number(source.duree) >= 3;
+                const idxSource = filiere.cellules.indexOf(source);
+
                 const cellulesCibles = filiere.cellules.filter(
-                    c => !c.estOccupee && celluleRespecteContraintesDeplacement(filiere, c)
+                    c => !c.estOccupee && celluleRespecteContraintesDeplacement(filiere, c, est3h)
                 );
 
-                // Repérer les créneaux des autres petites filières du même niveau pour fusionner dans une salle de 24
                 const creneauxPetitsMemeNiveau = new Set();
-                (planning.filieres || []).forEach(autreF => {
-                    if (autreF.filiereCode === codeFiliere) return;
-                    try {
-                        const effAutre = lireEffectifStrict(effectifs, anneeUniversitaire, planning.niveauCode, autreF.filiereCode);
-                        if (effAutre < 15) {
-                            clesExamens(autreF).forEach(k => creneauxPetitsMemeNiveau.add(k));
-                        }
-                    } catch (_) { /* ignore */ }
-                });
+                if (!est3h) {
+                    (planning.filieres || []).forEach(autreF => {
+                        if (autreF.filiereCode === codeFiliere) return;
+                        try {
+                            const effAutre = lireEffectifStrict(effectifs, anneeUniversitaire, planning.niveauCode, autreF.filiereCode);
+                            if (effAutre < 15) {
+                                clesExamens(autreF).forEach(k => creneauxPetitsMemeNiveau.add(k));
+                            }
+                        } catch (_) { /* ignore */ }
+                    });
+                }
 
-                    cellulesCibles.sort(function (a, b) {
+                cellulesCibles.sort(function (a, b) {
                     const cleA = cleCreneauAffectation(a);
                     const cleB = cleCreneauAffectation(b);
                     const cohabA = creneauxPetitsMemeNiveau.has(cleA) ? 0 : 1;
@@ -1347,23 +1439,24 @@ function tenterAffectationAvecDeplacementMatieres(
                     return occA - occB;
                 });
 
-                // Tester uniquement les 6 meilleurs créneaux candidats pour éviter de figer le navigateur
                 const meilleuresCibles = cellulesCibles.slice(0, 6);
 
                 for (const cible of meilleuresCibles) {
-
+                    const idxCible = filiere.cellules.indexOf(cible);
                     const libelleMatiere = source.matiereLibelle;
-                    const ancienneDate = source.dateAffichage + " (Créneau " + source.creneauOrdre + ")";
-                    const nouvelleDate = cible.dateAffichage + " (Créneau " + cible.creneauOrdre + ")";
-                    const sauvegardeSource = { ...source };
-                    const sauvegardeCible = { ...cible };
+                    const ancienneDate = source.dateAffichage + " (Créneau " + source.creneauOrdre + (est3h ? "-" + (source.creneauOrdre + 1) : "") + ")";
+                    const nouvelleDate = cible.dateAffichage + " (Créneau " + cible.creneauOrdre + (est3h ? "-" + (cible.creneauOrdre + 1) : "") + ")";
 
-                    deplacerMatiereEntreCellules(filiere, source, cible);
+                    const sauvegardeLigne = filiere.cellules.map(c => ({ ...c }));
+
+                    deplacerBlocMatiere(filiere, idxSource, idxCible);
 
                     const ecartApres = calculerEcartEquilibragePlanning(planning);
                     if (ecartApres > seuilEcartMax) {
-                        Object.assign(source, sauvegardeSource);
-                        Object.assign(cible, sauvegardeCible);
+                        filiere.cellules.forEach((c, i) => {
+                            Object.keys(c).forEach(k => delete c[k]);
+                            Object.assign(c, sauvegardeLigne[i]);
+                        });
                         _cacheExamens.delete(filiere);
                         continue;
                     }
@@ -1374,7 +1467,7 @@ function tenterAffectationAvecDeplacementMatieres(
                         effectifs,
                         affectationsPrecedentes,
                         anneeUniversitaire,
-                    { limiteMs: 250, limiteNoeuds: 600 }
+                        { limiteMs: 250, limiteNoeuds: 600 }
                     );
 
                     const affFiliere = nouvelEssai.affectations.find(a => a.filiereCode === codeFiliere);
@@ -1393,19 +1486,18 @@ function tenterAffectationAvecDeplacementMatieres(
                         });
                         break;
                     } else {
-                        Object.assign(source, sauvegardeSource);
-                        Object.assign(cible, sauvegardeCible);
+                        filiere.cellules.forEach((c, i) => {
+                            Object.keys(c).forEach(k => delete c[k]);
+                            Object.assign(c, sauvegardeLigne[i]);
+                        });
                         _cacheExamens.delete(filiere);
                     }
                 }
             }
         }
     }
-    // Double filet de sécurité anti-blocage :
-    // Palier 1 : autoriser les salles de 24 à < 10 étudiants (amphis toujours >= 10/24)
-    // Palier 2 : si toutes les salles de 24 sont saturées, autoriser un amphi disponible pour 0 blocage
-    for (const niveauSecours of new Array(1, 2)) {
 
+    for (const niveauSecours of new Array(1, 2)) {
         if (!(meilleurResultat.affectations || []).some(a => !a.succes)) break;
 
         const essaiSecours = affecterLocauxFixes(
@@ -1422,10 +1514,9 @@ function tenterAffectationAvecDeplacementMatieres(
             meilleurResultat = essaiSecours;
         }
     }
-
-    return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
-
+return { resultat: meilleurResultat, deplacements: deplacementsEffectues };
 }
+
 
 
 // =================================================
