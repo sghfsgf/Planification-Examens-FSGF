@@ -650,7 +650,7 @@ const colTirages = collection(db, "depots_tirages");
         btnR.type = 'button'; btnR.className = 'btn-reset-tirage'; btnR.textContent = '🔄 Réinitialiser (PIN)';
         btnR.onclick = resetAll;
         top.append(spanTexteTop, btnR);
-        carte.insertBefore(top, zone);
+        zone.parentNode.insertBefore(top, zone);
 
         const pan = document.createElement('div');
         pan.id = 'panneau-service-tirages';
