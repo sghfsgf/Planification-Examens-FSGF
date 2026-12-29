@@ -259,6 +259,15 @@ function initialiserCalendriersPublics() {
                 (anneeUniversitaire ? " — " + anneeUniversitaire : "");
         }
 
+        // ✅ Mise à jour dynamique de l'en-tête officiel (Impression / PDF)
+        const titreEnteteOfficiel = document.getElementById("titreEnteteOfficiel");
+        if (titreEnteteOfficiel) {
+            titreEnteteOfficiel.textContent = (
+                "CALENDRIER " + niveau +
+                (intituleSession ? " — " + intituleSession : "") +
+                (anneeUniversitaire ? " — " + anneeUniversitaire : "")
+            ).toUpperCase();
+        }
         if (!niveau || !semestre || !regime || !sessionCode || !anneeUniversitaire) {
             afficherMessage("Aucune session disponible pour ces filtres, ou sélection incomplète.");
             return;
