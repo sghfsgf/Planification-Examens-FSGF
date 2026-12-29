@@ -88,7 +88,7 @@ const CONFIG_IMPORT = {
     },
 
     // true : supprime d'abord les anciens documents de la collection
-    remplacerCollections: false
+    remplacerCollections: true
 };
 
 
@@ -375,38 +375,41 @@ function sauvegarderLocalement(donnees) {
 
     window.generationExamens.definirDonneesLocales(donnees);
 
-    // 3.2 Copie de secours dans le navigateur
+    // 3.2 Copie de secours dans le navigateur (suppression puis réécriture)
     if (CONFIG_IMPORT.sauvegardeLocalStorage) {
 
         Object.keys(donnees).forEach(function (nom) {
 
-            try {
+            const cleStorage = CONFIG_IMPORT.prefixeLocalStorage + nom;
 
+            try {
+                localStorage.removeItem(cleStorage);
                 localStorage.setItem(
-                    CONFIG_IMPORT.prefixeLocalStorage + nom,
+                    cleStorage,
                     JSON.stringify(donnees[nom])
                 );
-
             }
             catch (erreur) {
-
                 // Quota dépassé ou stockage désactivé : non bloquant
                 console.warn(
                     "⚠ Copie localStorage impossible pour " + nom + " :",
                     erreur.message
                 );
-
             }
 
         });
 
     }
 
+    // 3.3 Prévenir les autres scripts (ex. : SIAD, tableaux Admin)
+    window.dispatchEvent(new CustomEvent("donneesImporteesMisAJour", {
+        detail: { cles: Object.keys(donnees) }
+    }));
+
     Object.keys(donnees).forEach(function (nom) {
         console.log("✓ " + nom + " chargé localement :", donnees[nom].length);
     });
 }
-
 
 // =====================================================
 // 4. ENREGISTREMENT FIRESTORE
@@ -525,6 +528,18 @@ async function sauvegarderFirestore(donnees, surProgression) {
 // =====================================================
 
 async function executerImport(options) {
+
+        const confirmation = window.confirm(
+        "Attention : les données existantes liées à « " + options.nomFichier + " » " +
+        "vont être supprimées (en local et sur Firestore) puis remplacées.\n\nContinuer ?"
+    );
+
+    if (!confirmation) {
+        return;
+    }
+
+    const statut = document.getElementById(options.idStatut);
+    basculerBouton(options.idBouton, false);
 
     const statut = document.getElementById(options.idStatut);
 
