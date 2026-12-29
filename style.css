@@ -1817,20 +1817,22 @@ body.mode-tirage-actif #tableauCalendrier .cellule-examen:hover {
         break-inside: avoid !important;
     }
 
-    #enteteOfficielCalendrier .entete-col-logo {
-        flex: 0 0 185px !important;
+       #enteteOfficielCalendrier .entete-col-logo {
+        flex: 0 0 230px !important; /* Élargi (au lieu de 185px) */
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
-        padding: 6px 10px !important;
+        padding: 4px 10px !important;
         border-right: 1.5px solid #000000 !important;
     }
 
     #enteteOfficielCalendrier .entete-col-logo img {
-        max-height: 62px !important;
+        max-height: 85px !important; /* Agrandi (au lieu de 62px) */
+        width: auto !important;
         max-width: 100% !important;
         object-fit: contain !important;
     }
+
 
     #enteteOfficielCalendrier .entete-col-titre {
         flex: 1 !important;
