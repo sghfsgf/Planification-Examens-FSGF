@@ -1784,3 +1784,91 @@ body.mode-tirage-actif #tableauCalendrier .cellule-examen:hover {
     font-size: 11px !important;
     padding: 3px 7px !important;
 }
+
+/* =========================================================
+   26. EN-TÊTE OFFICIEL ISO (IMPRESSION / EXPORT PDF)
+========================================================= */
+
+/* Masqué à l'écran */
+#enteteOfficielCalendrier {
+    display: none;
+}
+
+@media print {
+    /* Masquer l'ancien titre h2 simple à l'impression pour éviter le doublon */
+    #calendriers .carte > h2 {
+        display: none !important;
+    }
+
+    /* Afficher l'en-tête encadré officiel */
+    #enteteOfficielCalendrier {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: stretch !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        border: 1.5px solid #000000 !important;
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        margin-bottom: 5mm !important;
+        box-sizing: border-box !important;
+        font-family: "Times New Roman", Times, serif !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    #enteteOfficielCalendrier .entete-col-logo {
+        flex: 0 0 185px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 6px 10px !important;
+        border-right: 1.5px solid #000000 !important;
+    }
+
+    #enteteOfficielCalendrier .entete-col-logo img {
+        max-height: 62px !important;
+        max-width: 100% !important;
+        object-fit: contain !important;
+    }
+
+    #enteteOfficielCalendrier .entete-col-titre {
+        flex: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        padding: 8px 14px !important;
+    }
+
+    #enteteOfficielCalendrier .entete-col-titre h3 {
+        margin: 0 !important;
+        font-family: "Times New Roman", Times, serif !important;
+        font-size: 15pt !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        color: #000000 !important;
+    }
+
+    #enteteOfficielCalendrier .entete-col-meta {
+        flex: 0 0 195px !important;
+        display: flex !important;
+        flex-direction: column !important;
+        border-left: 1.5px solid #000000 !important;
+        font-size: 10.5pt !important;
+        color: #000000 !important;
+    }
+
+    #enteteOfficielCalendrier .meta-cell {
+        flex: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        padding: 3px 10px !important;
+        border-bottom: 1px solid #000000 !important;
+        white-space: nowrap !important;
+    }
+
+    #enteteOfficielCalendrier .meta-cell:last-child {
+        border-bottom: none !important;
+    }
+}
