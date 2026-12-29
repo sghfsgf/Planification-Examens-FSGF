@@ -1671,3 +1671,63 @@ body {
     border: 1px solid #dc3545;
     color: #842029;
 }
+
+/* =====================================================
+   19. NAVIGATION FIGÉE — VOLET OCCUPATION SIAD (#zoneSIAD)
+===================================================== */
+
+/* 1. Conteneur défilable verticalement et horizontalement */
+#zoneSIAD > div:has(table),
+#zoneSIAD .tableau-conteneur,
+#zoneSIAD .bloc-calendrier {
+    max-height: 70vh !important;
+    overflow: auto !important;
+    position: relative !important;
+    border: 1px solid var(--bordure);
+    border-radius: 10px;
+}
+
+/* 2. Indispensable pour le bon fonctionnement de position: sticky */
+#zoneSIAD table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+/* 3. Figer la 1ère ligne d'en-tête (Dates) en haut */
+#zoneSIAD table thead tr:first-child th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+    background-color: #1f4e79 !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #163b5c;
+}
+
+/* 4. Figer la 2ème ligne d'en-tête (Créneaux horaires) juste en dessous */
+#zoneSIAD table thead tr:nth-child(2) th {
+    position: sticky !important;
+    top: 36px !important; /* Ajustez entre 32px et 42px si besoin selon la hauteur de la ligne 1 */
+    z-index: 20 !important;
+    background-color: #eaf2f8 !important;
+    color: #263746 !important;
+    border-bottom: 2px solid #94a3b8 !important;
+}
+
+/* 5. Figer la 1ère colonne (LOCAL (CAPACITÉ)) à gauche */
+#zoneSIAD table th:first-child,
+#zoneSIAD table td:first-child {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 15 !important;
+    background-color: #fff4e6 !important;
+    color: var(--texte) !important;
+    font-weight: 700 !important;
+    border-right: 2px solid var(--orange-principal) !important;
+}
+
+/* 6. Coin supérieur gauche (intersection Date/Créneau + LOCAL) toujours au-dessus */
+#zoneSIAD table thead th:first-child {
+    z-index: 30 !important;
+    background-color: #1f4e79 !important;
+    color: #ffffff !important;
+}
