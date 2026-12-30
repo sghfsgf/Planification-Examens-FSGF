@@ -1882,17 +1882,33 @@ body.mode-tirage-actif #tableauCalendrier .cellule-examen:hover {
 
 @media screen {
 
-    /* 1. Conteneur principal & cartes plus respirants */
+    /* 1. PLEIN ÉCRAN TOTAL (100% bord à bord, sans marges latérales) */
     .espace-travail {
-        width: min(1480px, 95%) !important;
-        margin: 22px auto 38px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
 
     .carte {
-        padding: 24px 28px !important;
-        margin-bottom: 24px !important;
-        border-radius: 12px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 0 12px 0 !important;
+        padding: 18px 20px !important;
+        border-radius: 0 !important;
+        border-left: none !important;
+        border-right: none !important;
         box-shadow: 0 4px 16px rgba(30, 90, 138, 0.07) !important;
+    }
+
+    #accueil .carte:first-child p {
+        max-width: 100% !important;
+    }
+
+    #tableauSessions,
+    #tableauCalendrier,
+    #panneau-service-tirages table {
+        width: 100% !important;
     }
 
     .menu-principal {
@@ -1904,6 +1920,7 @@ body.mode-tirage-actif #tableauCalendrier .cellule-examen:hover {
         padding: 10px 18px !important;
         border-radius: 8px !important;
     }
+
 
     /* 2. ONGLET ACCUEIL : marges et lisibilité du tableau des sessions */
     #accueil .carte:first-child {
