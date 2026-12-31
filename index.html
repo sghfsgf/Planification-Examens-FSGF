@@ -621,7 +621,23 @@ const colTirages = collection(db, "depots_tirages");
         localStorage.setItem('fsgf_fiches_validees', JSON.stringify(reg));
     }
 
-    // Écoute temps réel Firestore (partage automatique entre tous les PC)
+    function getSessionActive() {
+        const el = document.getElementById('selectSession');
+        if (!el) return { code: '', label: '' };
+        const code = (el.value || '').trim();
+        const label = (el.options[el.selectedIndex]?.text || code).trim();
+        return { code, label };
+    }
+
+    function getSessionItem(item) {
+        if (item.ses) return String(item.ses).trim();
+        if (item.id) {
+            const parts = String(item.id).split('_');
+            if (parts.length >= 4) return parts[3].trim();
+        }
+        return '';
+    }
+
     onSnapshot(colTirages, (snapshot) => {
         const docs = snapshot.docs.map(d => ({ docId: d.id, ...d.data() }));
         docs.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
@@ -654,17 +670,14 @@ const colTirages = collection(db, "depots_tirages");
 
         const pan = document.createElement('div');
         pan.id = 'panneau-service-tirages';
-        const h3 = document.createElement('h3');
-        h3.textContent = '🖨️ Fiche de Dépôt & Registre Synchronisé (FSGF)';
 
-        const btnX = document.createElement('button');
-        btnX.type = 'button'; btnX.textContent = '📥 Exporter Registre (Excel)';
-        btnX.style.cssText = 'background:#1e5a8a;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;';
-        btnX.onclick = toExcel;
+        const h3 = document.createElement('h3');
+        h3.id = 'titre-panneau-tirages';
+        h3.textContent = '🖨️ Fiche de Dépôt & Registre Synchronisé (FSGF)';
 
         const form = document.createElement('div');
         form.className = 'formulaire-depot-tirage';
-        form.style.marginBottom = '12px';
+        form.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;';
 
         const dl = document.createElement('datalist');
         dl.id = 'datalist-enseignants-tirage';
@@ -677,34 +690,49 @@ const colTirages = collection(db, "depots_tirages");
         inp.oninput = render;
 
         const bOk = document.createElement('button');
-        bOk.type = 'button'; bOk.className = 'btn-ok-depot'; bOk.textContent = 'OK (Imprimer Accusé du jour)';
+        bOk.type = 'button';
+        bOk.className = 'btn-ok-depot';
+        bOk.textContent = 'OK (Imprimer Accusé du jour)';
         bOk.onclick = valider;
 
         const bAn = document.createElement('button');
-        bAn.type = 'button'; bAn.className = 'btn-annuler-depot'; bAn.textContent = 'Annuler sélection';
+        bAn.type = 'button';
+        bAn.className = 'btn-annuler-depot';
+        bAn.textContent = 'Annuler sélection';
         bAn.onclick = annuler;
 
-        form.append(dl, inp, bOk, bAn);
+        const btnX = document.createElement('button');
+        btnX.type = 'button';
+        btnX.id = 'btn-export-excel-tirages';
+        btnX.textContent = '📥 Exporter Registre (Excel)';
+        btnX.style.cssText = 'background:#1e5a8a;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;';
+        btnX.onclick = toExcel;
+
+        form.append(dl, inp, bOk, bAn, btnX);
 
         const barreOutils = document.createElement('div');
         barreOutils.style.cssText = 'display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px;';
 
+        const titreBas = document.createElement('div');
+        titreBas.id = 'titre-registre-bas-session';
+        titreBas.style.cssText = 'font-weight:700; color:#1e5a8a; font-size:14.5px;';
+
         const inpRecherche = document.createElement('input');
         inpRecherche.type = 'search';
         inpRecherche.id = 'recherche-registre-tirage';
-        inpRecherche.placeholder = '🔍 Filtrer le registre (enseignant, matière, niveau...)';
+        inpRecherche.placeholder = '🔍 Filtrer cette session (enseignant, matière, niveau...)';
         inpRecherche.style.cssText = 'padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; min-width:280px; font-size:13.5px;';
         inpRecherche.oninput = () => {
             const q = inpRecherche.value.trim().toLowerCase();
             const tbEl = document.getElementById('liste-matieres-depot');
             if (!tbEl) return;
             Array.from(tbEl.rows).forEach(tr => {
-                if (tr.style.background === 'rgb(254, 249, 195)') return;
+                if (tr.dataset.encours === '1') return;
                 tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
             });
         };
 
-        barreOutils.append(btnX, inpRecherche);
+        barreOutils.append(titreBas, inpRecherche);
 
         const wrap = document.createElement('div');
         wrap.className = 'tableau-conteneur';
@@ -712,7 +740,7 @@ const colTirages = collection(db, "depots_tirages");
 
         const tbl = document.createElement('table');
         const thr = tbl.createTHead().insertRow();
-        ['Enseignant','Dépôt','Niveau','Filière','Matière','Créneau','Date','Action'].forEach(t => {
+        ['Enseignant','Dépôt','Session','Niveau','Filière','Matière','Créneau','Date','Action'].forEach(t => {
             const th = document.createElement('th');
             th.textContent = t;
             th.style.cssText = 'position: sticky; top: 0; z-index: 2;';
@@ -725,12 +753,34 @@ const colTirages = collection(db, "depots_tirages");
         zone.insertAdjacentElement('afterend', pan);
 
         const cal = document.getElementById('tableauCalendrier');
-        new MutationObserver(peindre).observe(cal, { childList: true, subtree: true });
+        new MutationObserver(() => {
+            peindre();
+            render();
+        }).observe(cal, { childList: true, subtree: true });
+
         cal.addEventListener('click', e => {
             if (!actif) return;
             const c = e.target.closest('.cellule-examen');
             if (c) choisir(c);
         });
+
+        const selectSession = document.getElementById('selectSession');
+        if (selectSession) {
+            selectSession.addEventListener('change', () => {
+                peindre();
+                render();
+            });
+        }
+
+        const selectSemestre = document.getElementById('selectSemestre');
+        if (selectSemestre) {
+            selectSemestre.addEventListener('change', () => setTimeout(render, 100));
+        }
+
+        const selectRegime = document.getElementById('selectRegime');
+        if (selectRegime) {
+            selectRegime.addEventListener('change', () => setTimeout(render, 100));
+        }
 
         render();
     }
@@ -742,16 +792,19 @@ const colTirages = collection(db, "depots_tirages");
     }
 
     window.activerModeTirage = () => {
-        actif = true; document.body.classList.add('mode-tirage-actif');
+        actif = true;
+        document.body.classList.add('mode-tirage-actif');
         document.querySelectorAll('.section-app').forEach(s => s.classList.remove('active'));
         document.getElementById('calendriers')?.classList.add('active');
         const bandeau = document.getElementById('bandeau-info-tirage');
         if (bandeau) bandeau.style.setProperty('display', 'flex', 'important');
-        peindre(); render();
+        peindre();
+        render();
     };
 
     window.desactiverModeTirage = () => {
-        actif = false; document.body.classList.remove('mode-tirage-actif');
+        actif = false;
+        document.body.classList.remove('mode-tirage-actif');
         const bandeau = document.getElementById('bandeau-info-tirage');
         if (bandeau) bandeau.style.setProperty('display', 'none', 'important');
         const pan = document.getElementById('panneau-service-tirages');
@@ -778,44 +831,53 @@ const colTirages = collection(db, "depots_tirages");
 
     function lire(c) {
         const tr = c.parentElement, tab = document.getElementById('tableauCalendrier');
-        const niv = document.getElementById('selectNiveau')?.value || '';
-        const sem = document.getElementById('selectSemestre')?.value || '';
-        const r = document.getElementById('selectRegime')?.value || '';
-        const ses = document.getElementById('selectSession')?.value || '';
-        const fil = (tr.cells[0]?.textContent || '').trim();
-        const mat = c.textContent.trim().replace(/\s+/g, ' ');
-        let col = 0;
-        for (let i = 0; i < c.cellIndex; i++) col += tr.cells[i].colSpan || 1;
-        let date = '', cren = '';
-        const rows = tab.querySelectorAll('thead tr');
-        if (rows.length >= 2) {
-            let cur = 0;
-            for (const th of rows[0].cells) {
-                const sp = th.colSpan || 1;
-                if (col >= cur && col < cur + sp) { date = th.textContent.trim(); break; }
-                cur += sp;
-            }
-            cren = rows[1].cells[col]?.textContent.trim() || '';
-        }
-        return { id: niv + '_' + sem + '_' + r + '_' + ses + '_' + fil + '_' + mat + '_' + date + '_' + cren, niv, fil, mat, cren, date };
-    }
-
-    function choisir(c) {
-        const info = lire(c);
-        c.classList.add('matiere-deposee');
-        if (!sel.some(x => x.id === info.id)) sel.push({ ...info, c });
-        render();
-    }
-
-    function peindre() {
-        document.querySelectorAll('#tableauCalendrier .cellule-examen').forEach(c => {
-            const info = lire(c);
-            if (jaunes.includes(info.id) || sel.some(s => s.id === info.id)) {
-                c.classList.add('matiere-deposee');
-            } else {
-                c.classList.remove('matiere-deposee');
-         }       
-                
+const niv = document.getElementById('selectNiveau')?.value || '';
+const sem = document.getElementById('selectSemestre')?.value || '';
+const r = document.getElementById('selectRegime')?.value || '';
+const sessionObj = getSessionActive();
+const ses = sessionObj.code;
+const fil = (tr.cells[0]?.textContent || '').trim();
+const mat = c.textContent.trim().replace(/\s+/g, ' ');
+let col = 0;
+for (let i = 0; i < c.cellIndex; i++) col += tr.cells[i].colSpan || 1;
+let date = '', cren = '';
+const rows = tab.querySelectorAll('thead tr');
+if (rows.length >= 2) {
+let cur = 0;
+for (const th of rows[0].cells) {
+const sp = th.colSpan || 1;
+if (col >= cur && col < cur + sp) { date = th.textContent.trim(); break; }
+cur += sp;
+}
+cren = rows[1].cells[col]?.textContent.trim() || '';
+}
+return {
+id: niv + '' + sem + '' + r + '' + ses + '' + fil + '' + mat + '' + date + '_' + cren,
+niv,
+sem,
+reg: r,
+ses,
+sesLabel: sessionObj.label,
+fil,
+mat,
+cren,
+date
+};
+}
+function choisir(c) {
+const info = lire(c);
+c.classList.add('matiere-deposee');
+if (!sel.some(x => x.id === info.id)) sel.push({ ...info, c });
+render();
+}
+function peindre() {
+document.querySelectorAll('#tableauCalendrier .cellule-examen').forEach(c => {
+const info = lire(c);
+if (jaunes.includes(info.id) || sel.some(s => s.id === info.id)) {
+c.classList.add('matiere-deposee');
+} else {
+c.classList.remove('matiere-deposee');
+}
 });
 }
 function majListeEnseignants() {
@@ -833,35 +895,45 @@ function render() {
 const pan = document.getElementById('panneau-service-tirages');
 const tb = document.getElementById('liste-matieres-depot');
 if (!pan || !tb) return;
+const sessionObj = getSessionActive();
+const sesCode = sessionObj.code;
+const sesLabel = sessionObj.label || 'Toutes les sessions';
+const h3 = document.getElementById('titre-panneau-tirages');
+if (h3) {
+h3.textContent = '🖨️ Fiche de Dépôt & Registre Synchronisé (FSGF) — Session : ' + sesLabel;
+}
+const btnX = document.getElementById('btn-export-excel-tirages');
+if (btnX) {
+btnX.textContent = '📥 Exporter Registre (Excel) — ' + sesLabel;
+}
+const titreBas = document.getElementById('titre-registre-bas-session');
+if (titreBas) {
+titreBas.textContent = '📋 Registre des dépôts — Session : ' + sesLabel;
+}
+const regSession = reg.filter(x => !sesCode || getSessionItem(x) === sesCode);
 const ens = (document.getElementById('nom-enseignant-depot')?.value || '').trim();
 const now = new Date().toLocaleString('fr-FR');
 majListeEnseignants();
 const spanTop = document.getElementById('texte-compteur-tirage');
 if (spanTop) {
 const comptes = { L1: 0, L2: 0, L3: 0, MP: 0, MR: 0 };
-const idsDejaComptes = new Set();
-reg.forEach(x => {
+regSession.forEach(x => {
 const n = String(x.niv || '').trim().toUpperCase();
 if (Object.prototype.hasOwnProperty.call(comptes, n)) comptes[n]++;
-if (x.id) idsDejaComptes.add(x.id);
-});
-jaunes.forEach(id => {
-if (!idsDejaComptes.has(id)) {
-const n = String(id).split('_')[0].trim().toUpperCase();
-if (Object.prototype.hasOwnProperty.call(comptes, n)) comptes[n]++;
-}
 });
 spanTop.innerHTML =
-'🖨️ MODE TIRAGES : Cliquez sur les matières à déposer (vous pouvez changer de niveau L1/L2/L3 avant de valider) : ' +
-'' +
-'L1 : ' + comptes.L1 + ' ; L2 : ' + comptes.L2 + ' ; L3 : ' + comptes.L3 + ' ; MP : ' + comptes.MP + ' ; MR : ' + comptes.MR + ' sujets déposés' +
-'';
+'🖨️ MODE TIRAGES [Session : ' + sesLabel + '] : Cliquez sur les matières à déposer — ' +
+'L1 : ' + comptes.L1 + ' ; L2 : ' + comptes.L2 + ' ; L3 : ' + comptes.L3 + ' ; MP : ' + comptes.MP + ' ; MR : ' + comptes.MR + ' sujets déposés';
 }
 tb.innerHTML = '';
 sel.forEach((x, i) => {
-const tr = tb.insertRow(); tr.style.background = '#fef9c3';
-[ens || 'En cours...', now, x.niv, x.fil, x.mat, x.cren, x.date].forEach(v => tr.insertCell().textContent = v);
-const b = document.createElement('button'); b.type = 'button'; b.textContent = '✖ Retirer';
+const tr = tb.insertRow();
+tr.style.background = '#fef9c3';
+tr.dataset.encours = '1';
+[ens || 'En cours...', now, x.sesLabel || x.ses || sesLabel, x.niv, x.fil, x.mat, x.cren, x.date].forEach(v => tr.insertCell().textContent = v);
+const b = document.createElement('button');
+b.type = 'button';
+b.textContent = '✖ Retirer';
 b.onclick = () => {
 if (!jaunes.includes(x.id)) x.c?.classList.remove('matiere-deposee');
 sel.splice(i, 1);
@@ -870,9 +942,17 @@ render();
 };
 tr.insertCell().appendChild(b);
 });
-reg.forEach((x, idx) => {
+if (regSession.length === 0 && sel.length === 0) {
+const trVide = tb.insertRow();
+const tdVide = trVide.insertCell();
+tdVide.colSpan = 9;
+tdVide.style.cssText = 'text-align:center; padding:14px; color:#64748b;';
+tdVide.textContent = 'Aucun sujet déposé pour la session : ' + sesLabel;
+} else {
+regSession.forEach((x) => {
 const tr = tb.insertRow();
-[x.ens, x.depot, x.niv, x.fil, x.mat, x.cren, x.date].forEach(v => tr.insertCell().textContent = v);
+const sessionAffichee = x.sesLabel || getSessionItem(x) || sesLabel;
+[x.ens, x.depot, sessionAffichee, x.niv, x.fil, x.mat, x.cren, x.date].forEach(v => tr.insertCell().textContent = v);
 const tdAct = tr.insertCell();
 tdAct.style.whiteSpace = 'nowrap';
 const spanOk = document.createElement('span');
@@ -889,7 +969,7 @@ const nouveauNom = prompt("Corriger le nom de l'enseignant :", x.ens);
 if (nouveauNom === null) return;
 const propre = nouveauNom.trim();
 if (!propre) return alert("Le nom ne peut pas être vide.");
-reg[idx].ens = propre;
+x.ens = propre;
 synchroLocale();
 render();
 if (x.docId) {
@@ -903,7 +983,8 @@ btnDel.title = "Supprimer ce dépôt et retirer la couleur jaune";
 btnDel.style.cssText = 'padding:3px 7px; font-size:12px; cursor:pointer; border:1px solid #fecaca; border-radius:4px; background:#fee2e2; color:#b91c1c;';
 btnDel.onclick = async () => {
 if (!confirm('Supprimer le dépôt de "' + x.ens + '" (' + x.niv + ' - ' + x.mat + ') et libérer la case jaune ?')) return;
-const supprime = reg.splice(idx, 1)[0];
+const indexGlobal = reg.findIndex(item => item === x || (x.docId && item.docId === x.docId));
+const supprime = indexGlobal !== -1 ? reg.splice(indexGlobal, 1)[0] : x;
 if (supprime && supprime.id) {
 const encorePresent = reg.some(r => r.id === supprime.id);
 if (!encorePresent) {
@@ -919,7 +1000,8 @@ try { await deleteDoc(doc(colTirages, supprime.docId)); } catch (_) {}
 };
 tdAct.append(spanOk, btnEdit, btnDel);
 });
-pan.style.display = (sel.length || reg.length) ? 'block' : 'none';
+}
+pan.style.display = (actif || sel.length || regSession.length) ? 'block' : 'none';
 }
 function annuler() {
 sel.forEach(x => { if (!jaunes.includes(x.id)) x.c?.classList.remove('matiere-deposee'); });
@@ -932,11 +1014,12 @@ async function valider() {
 const ens = document.getElementById('nom-enseignant-depot').value.trim();
 if (!ens) return alert("Saisissez ou choisissez le nom de l'enseignant.");
 if (!sel.length) return alert("Sélectionnez au moins une matière.");
+const sessionObj = getSessionActive();
 const maintenant = new Date();
 const depot = maintenant.toLocaleString('fr-FR');
 const jourEnCours = dateJourStr(maintenant);
 const ts = maintenant.getTime();
-const nouveauxDocs = new Array();
+const nouveauxDocs = [];
 sel.forEach((x, idx) => {
 if (!jaunes.includes(x.id)) jaunes.push(x.id);
 const docId = nettoyerDocId(x.id + '_' + (ts + idx));
@@ -948,6 +1031,10 @@ depot,
 jourDepot: jourEnCours,
 timestamp: ts + idx,
 niv: x.niv,
+sem: x.sem || '',
+reg: x.reg || '',
+ses: x.ses || sessionObj.code,
+sesLabel: x.sesLabel || sessionObj.label,
 fil: x.fil,
 mat: x.mat,
 cren: x.cren,
@@ -957,7 +1044,6 @@ reg.unshift(entree);
 nouveauxDocs.push(entree);
 });
 synchroLocale();
-// Envoi en arrière-plan vers Firestore (partage immédiat avec les autres postes)
 Promise.all(
 nouveauxDocs.map(item => setDoc(doc(colTirages, item.docId), item))
 ).catch(err => console.warn("Sauvegarde Firestore différée (hors-ligne) :", err));
@@ -965,7 +1051,8 @@ const depotsDuJourEnseignant = reg
 .filter(r => {
 const memeEns = String(r.ens || '').trim().toLowerCase() === ens.toLowerCase();
 const jourItem = r.jourDepot || String(r.depot || '').split(' ')[0];
-return memeEns && jourItem === jourEnCours;
+const memeSession = !sessionObj.code || getSessionItem(r) === sessionObj.code;
+return memeEns && jourItem === jourEnCours && memeSession;
 })
 .reverse();
 const lignesAccuse = depotsDuJourEnseignant.length > 0
@@ -974,12 +1061,12 @@ const lignesAccuse = depotsDuJourEnseignant.length > 0
 const w = window.open('', 'blank', 'width=980,height=680');
 if (w) {
 const d = w.document;
-d.title = 'Accuse_Depot' + ens + '_' + jourEnCours.split('/').join('-');
+d.title = 'Accuse_Depot_' + ens + '_' + jourEnCours.split('/').join('-');
 const st = d.createElement('style');
 st.textContent = '@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif}h2{font-size:15px;margin:0 0 8px 0;color:#1e5a8a}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #000;padding:8px;text-align:center}th{background:#1e5a8a;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
 d.head.appendChild(st);
 const h2 = d.createElement('h2'); h2.textContent = 'FACULTÉ DES SCIENCES DE GAFSA — ACCUSÉ DE RÉCEPTION (TIRAGES)';
-const p1 = d.createElement('p'); p1.textContent = 'Enseignant : ' + ens + '   |   Date du dépôt : ' + jourEnCours + ' (édité à ' + maintenant.toLocaleTimeString('fr-FR') + ')';
+const p1 = d.createElement('p'); p1.textContent = 'Enseignant : ' + ens + '   |   Session : ' + (sessionObj.label || '-') + '   |   Date du dépôt : ' + jourEnCours + ' (édité à ' + maintenant.toLocaleTimeString('fr-FR') + ')';
 const t = d.createElement('table');
 const hr = t.createTHead().insertRow();
 ['Niveau','Filière','Matière','Créneau','Date examen','Heure dépôt'].forEach(k => { const th = d.createElement('th'); th.textContent = k; hr.appendChild(th); });
@@ -1001,7 +1088,13 @@ peindre();
 render();
 }
 function toExcel() {
-if (!reg.length) return alert("Aucun dépôt dans le registre.");
+const sessionObj = getSessionActive();
+const sesCode = sessionObj.code;
+const sesLabel = sessionObj.label || 'Toutes_Sessions';
+const regSession = reg.filter(x => !sesCode || getSessionItem(x) === sesCode);
+if (!regSession.length) {
+return alert("Aucun dépôt dans le registre pour la session : " + sesLabel);
+}
 const bordureFine = {
 top: { style: "thin", color: { rgb: "000000" } },
 bottom: { style: "thin", color: { rgb: "000000" } },
@@ -1033,12 +1126,13 @@ alignment: { horizontal: "left", vertical: "center", wrapText: true },
 border: bordureFine
 };
 const dateExport = new Date().toLocaleString('fr-FR');
-const lignes = new Array();
+const lignes = [];
 lignes.push([{ v: "FACULTÉ DES SCIENCES DE GAFSA — REGISTRE DU SERVICE DES TIRAGES", s: styleTitre }]);
-lignes.push([{ v: "Édité le : " + dateExport, s: styleSousTitre }]);
-lignes.push(new Array());
+lignes.push([{ v: "Session : " + sesLabel + "   |   Édité le : " + dateExport, s: styleSousTitre }]);
+lignes.push([]);
 lignes.push([
 { v: "N°", s: styleEntete },
+{ v: "Session", s: styleEntete },
 { v: "Enseignant déposant", s: styleEntete },
 { v: "Date & Heure dépôt", s: styleEntete },
 { v: "Niveau", s: styleEntete },
@@ -1048,9 +1142,10 @@ lignes.push([
 { v: "Date examen", s: styleEntete },
 { v: "Statut", s: styleEntete }
 ]);
-[...reg].reverse().forEach((x, idx) => {
+[...regSession].reverse().forEach((x, idx) => {
 lignes.push([
 { v: idx + 1, s: styleCelluleCentre },
+{ v: x.sesLabel || getSessionItem(x) || sesLabel, s: styleCelluleCentre },
 { v: x.ens, s: styleCelluleGauche },
 { v: x.depot, s: styleCelluleCentre },
 { v: x.niv, s: styleCelluleCentre },
@@ -1063,11 +1158,12 @@ lignes.push([
 });
 const ws = XLSX.utils.aoa_to_sheet(lignes);
 ws['!merges'] = [
-{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
-{ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+{ s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }
 ];
 ws['!cols'] = [
 { wch: 6 },
+{ wch: 18 },
 { wch: 26 },
 { wch: 22 },
 { wch: 10 },
@@ -1081,10 +1177,10 @@ ws['!rows'] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 10 }, { hpt: 24 }];
 const wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, ws, "Registre_Tirages");
 const dateFichier = new Date().toLocaleDateString('fr-FR').split('/').join('-');
-XLSX.writeFile(wb, 'Registre_Tirages_FSGF_' + dateFichier + '.xlsx');
+const nomSessionPropre = sesLabel.replace(/[^a-zA-Z0-9_-]+/g, '');
+XLSX.writeFile(wb, 'Registre_Tirages_FSGF' + nomSessionPropre + '_' + dateFichier + '.xlsx');
 }
 })();
-
 
 </script>
 
